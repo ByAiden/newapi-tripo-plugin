@@ -1,0 +1,1081 @@
+{
+  "cases": [
+    {
+      "name": "text to model goes to the v3 endpoint with texture defaults",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.1-20260211",
+            "prompt": "a red panda",
+            "texture": true,
+            "pbr": true,
+            "texture_quality": "detailed"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/generation/text-to-model",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "v3.1-20260211",
+          "prompt": "a red panda",
+          "texture": true,
+          "pbr": true,
+          "texture_quality": "detailed"
+        },
+        "action": "text_to_model"
+      }
+    },
+    {
+      "name": "text to model with HD texture reserves 30 credits",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.1-20260211",
+            "prompt": "a red panda",
+            "texture": true,
+            "pbr": true,
+            "texture_quality": "detailed"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 30
+      }
+    },
+    {
+      "name": "a mapped channel model is sent upstream",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.1-20260211",
+            "prompt": "a red panda",
+            "texture": true,
+            "pbr": true,
+            "texture_quality": "detailed"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "tripo-h3",
+          "upstreamModel": "v3.0-20250812",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/generation/text-to-model",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "v3.0-20250812",
+          "prompt": "a red panda",
+          "texture": true,
+          "pbr": true,
+          "texture_quality": "detailed"
+        },
+        "action": "text_to_model"
+      }
+    },
+    {
+      "name": "P2 image to model with quad",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "image_to_model",
+            "model": "P2-20260801",
+            "input": "https://example.com/cat.png",
+            "quad": true,
+            "texture": true,
+            "pbr": true
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "image_to_model",
+          "model": "P2-20260801",
+          "upstreamModel": "P2-20260801",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/generation/image-to-model",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "P2-20260801",
+          "input": "https://example.com/cat.png",
+          "quad": true,
+          "texture": true,
+          "pbr": true
+        },
+        "action": "image_to_model"
+      }
+    },
+    {
+      "name": "P2 image to model reserves 110 credits",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "image_to_model",
+            "model": "P2-20260801",
+            "input": "https://example.com/cat.png",
+            "quad": true,
+            "texture": true,
+            "pbr": true
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "image_to_model",
+          "model": "P2-20260801",
+          "upstreamModel": "P2-20260801",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 110
+      }
+    },
+    {
+      "name": "positional multiview becomes view keys",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "multiview_to_model",
+            "model": "v3.0-20250812",
+            "inputs": [
+              {
+                "front": "https://example.com/cat.png"
+              },
+              {
+                "back": "https://example.com/back.png"
+              }
+            ],
+            "texture": true,
+            "pbr": true
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "multiview_to_model",
+          "model": "v3.0-20250812",
+          "upstreamModel": "v3.0-20250812",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/generation/multiview-to-model",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "v3.0-20250812",
+          "inputs": [
+            {
+              "front": "https://example.com/cat.png"
+            },
+            {
+              "back": "https://example.com/back.png"
+            }
+          ],
+          "texture": true,
+          "pbr": true
+        },
+        "action": "multiview_to_model"
+      }
+    },
+    {
+      "name": "texture swaps the gateway task id for the Tripo one",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "texture_model",
+            "input": "task_model",
+            "version": "v3.0-20250812",
+            "texture_quality": "extreme"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "texture_model",
+          "model": "tripo-texture",
+          "upstreamModel": "tripo-texture",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public",
+          "originTasks": [
+            {
+              "taskId": "task_model",
+              "upstreamTaskId": "uuid-model",
+              "action": "text_to_model",
+              "status": "SUCCESS",
+              "data": null
+            },
+            {
+              "taskId": "task_rig",
+              "upstreamTaskId": "uuid-rig",
+              "action": "animate_rig",
+              "status": "SUCCESS",
+              "data": null
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/models/texture",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "input": "uuid-model",
+          "texture_quality": "extreme",
+          "model": "v3.0-20250812"
+        },
+        "action": "texture_model"
+      }
+    },
+    {
+      "name": "8K texture reserves 30 credits",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "texture_model",
+            "input": "task_model",
+            "version": "v3.0-20250812",
+            "texture_quality": "extreme"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "texture_model",
+          "model": "tripo-texture",
+          "upstreamModel": "tripo-texture",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 30
+      }
+    },
+    {
+      "name": "retarget of two animations reserves 20 credits",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "animate_retarget",
+            "input": "task_rig",
+            "animations": [
+              "preset:idle",
+              "preset:walk"
+            ]
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "animate_retarget",
+          "model": "tripo-retarget",
+          "upstreamModel": "tripo-retarget",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 20
+      }
+    },
+    {
+      "name": "retarget uses the rigged task",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "animate_retarget",
+            "input": "task_rig",
+            "animations": [
+              "preset:idle",
+              "preset:walk"
+            ]
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "animate_retarget",
+          "model": "tripo-retarget",
+          "upstreamModel": "tripo-retarget",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public",
+          "originTasks": [
+            {
+              "taskId": "task_model",
+              "upstreamTaskId": "uuid-model",
+              "action": "text_to_model",
+              "status": "SUCCESS",
+              "data": null
+            },
+            {
+              "taskId": "task_rig",
+              "upstreamTaskId": "uuid-rig",
+              "action": "animate_rig",
+              "status": "SUCCESS",
+              "data": null
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/animations/retarget",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "input": "uuid-rig",
+          "animations": [
+            "preset:idle",
+            "preset:walk"
+          ]
+        },
+        "action": "animate_retarget"
+      }
+    },
+    {
+      "name": "retopology v3.0 quad reserves 40 credits",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "highpoly_to_lowpoly",
+            "input": "task_model",
+            "version": "v3.0",
+            "quad": true,
+            "face_limit": 5000
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "highpoly_to_lowpoly",
+          "model": "tripo-retopology",
+          "upstreamModel": "tripo-retopology",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 40
+      }
+    },
+    {
+      "name": "unknown request fields are rejected",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.1-20260211",
+            "prompt": "x",
+            "seed": 1
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "seed is not supported"
+    },
+    {
+      "name": "quad is rejected on P1",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "P1-20260311",
+            "prompt": "x",
+            "quad": true
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "P1-20260311",
+          "upstreamModel": "P1-20260311",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "quad is not supported on P1-20260311"
+    },
+    {
+      "name": "file tokens are rejected",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "image_to_model",
+            "model": "v3.1-20260211",
+            "input": {
+              "file_token": "file_abc"
+            }
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "image_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "file tokens are not supported"
+    },
+    {
+      "name": "an unresolved origin task fails the submit",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "texture_model",
+            "input": "task_model",
+            "version": "v3.0-20250812",
+            "texture_quality": "extreme"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "texture_model",
+          "model": "tripo-texture",
+          "upstreamModel": "tripo-texture",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "task task_model is not available"
+    },
+    {
+      "name": "submit keeps the Tripo task id",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.1-20260211",
+            "prompt": "a red panda",
+            "texture": true,
+            "pbr": true,
+            "texture_quality": "detailed"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        },
+        {
+          "statusCode": 200,
+          "headers": {},
+          "body": {
+            "code": 0,
+            "data": {
+              "task_id": "uuid-1"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "uuid-1",
+        "taskData": {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1"
+          }
+        }
+      }
+    },
+    {
+      "name": "submit without a task id fails",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.1-20260211",
+            "prompt": "a red panda",
+            "texture": true,
+            "pbr": true,
+            "texture_quality": "detailed"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        },
+        {
+          "statusCode": 200,
+          "headers": {},
+          "body": {
+            "code": 0,
+            "data": {}
+          }
+        }
+      ],
+      "expectedError": "did not return a task_id"
+    },
+    {
+      "name": "query goes to /v3/tasks",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/tasks/uuid-1",
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        }
+      }
+    },
+    {
+      "name": "running task is in progress",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1",
+            "status": "running",
+            "progress": 40
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "IN_PROGRESS",
+        "progress": "40%"
+      }
+    },
+    {
+      "name": "successful task succeeds",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1",
+            "type": "text_to_model",
+            "status": "success",
+            "progress": 100,
+            "output": {
+              "model_url": "https://cdn.tripo3d.ai/out/model.glb",
+              "rendered_image_url": "https://cdn.tripo3d.ai/out/preview.webp"
+            },
+            "credits_consumed": 20
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "SUCCESS",
+        "progress": "100%"
+      }
+    },
+    {
+      "name": "failed task fails with its message",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1",
+            "status": "failed",
+            "error_code": 2008,
+            "error_message": "content policy"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "FAILURE",
+        "reason": "content policy (2008)"
+      }
+    },
+    {
+      "name": "unknown status is UNKNOWN",
+      "hook": "parseTaskResult",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1",
+            "status": "unknown"
+          }
+        },
+        {
+          "status": 200,
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "status": "UNKNOWN",
+        "reason": "unrecognized status: unknown"
+      }
+    },
+    {
+      "name": "completion settles on credits_consumed",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1",
+            "type": "text_to_model",
+            "status": "success",
+            "progress": 100,
+            "output": {
+              "model_url": "https://cdn.tripo3d.ai/out/model.glb",
+              "rendered_image_url": "https://cdn.tripo3d.ai/out/preview.webp"
+            },
+            "credits_consumed": 20
+          }
+        }
+      ],
+      "expected": {
+        "credits": 20
+      }
+    },
+    {
+      "name": "zero credits keep the reservation",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1",
+            "type": "text_to_model",
+            "status": "success",
+            "progress": 100,
+            "output": {
+              "model_url": "https://cdn.tripo3d.ai/out/model.glb",
+              "rendered_image_url": "https://cdn.tripo3d.ai/out/preview.webp"
+            },
+            "credits_consumed": 0
+          }
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "artifacts are the model file and preview",
+      "hook": "listArtifacts",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "status": "SUCCESS",
+          "action": "text_to_model",
+          "data": {
+            "code": 0,
+            "data": {
+              "task_id": "uuid-1",
+              "type": "text_to_model",
+              "status": "success",
+              "progress": 100,
+              "output": {
+                "model_url": "https://cdn.tripo3d.ai/out/model.glb",
+                "rendered_image_url": "https://cdn.tripo3d.ai/out/preview.webp"
+              },
+              "credits_consumed": 20
+            }
+          },
+          "producerVersion": "1.0.0"
+        }
+      ],
+      "expected": [
+        {
+          "key": "model",
+          "type": "file",
+          "mimeType": "model/gltf-binary"
+        },
+        {
+          "key": "preview",
+          "type": "image",
+          "mimeType": "image/webp"
+        }
+      ]
+    },
+    {
+      "name": "download falls back to the polled URL",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": {
+            "code": 0,
+            "data": {
+              "task_id": "uuid-1",
+              "type": "text_to_model",
+              "status": "success",
+              "progress": 100,
+              "output": {
+                "model_url": "https://cdn.tripo3d.ai/out/model.glb",
+                "rendered_image_url": "https://cdn.tripo3d.ai/out/preview.webp"
+              },
+              "credits_consumed": 20
+            }
+          },
+          "state": null,
+          "artifactKey": "model",
+          "upstreamTaskId": "",
+          "clientRequest": {
+            "method": "GET",
+            "headers": {}
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://cdn.tripo3d.ai/out/model.glb",
+        "method": "GET",
+        "credentialless": true
+      }
+    }
+  ]
+}
