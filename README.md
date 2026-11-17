@@ -43,7 +43,7 @@ curl https://your-gateway.example/v3/generation/text-to-model \
   -d '{"model": "v3.1-20260211", "prompt": "a red panda wearing a scarf", "texture_quality": "detailed"}'
 ```
 
-The reply is `{"code": 0, "data": {"task_id": "task_..."}}`. Poll `GET /v3/tasks/task_...` until `status` is `success`. The reply keeps Tripo's task object; `output.model_url` and `output.rendered_image_url` are gateway download addresses that keep working after Tripo's own links expire (about five minutes). The account's `credits_consumed` is left out.
+The reply is `{"code": 0, "data": {"task_id": "task_..."}}`. Poll `GET /v3/tasks/task_...` until `status` is `success`. The reply keeps Tripo's task object; `output.model_url` and `output.rendered_image_url` are gateway download addresses that keep working after Tripo's own links expire (about five minutes). On finished tasks `credits_consumed` is the credit count the gateway billed.
 
 ### Inputs
 
@@ -78,6 +78,15 @@ Multiply `0.01` by your margin (for example `0.012` for 20 percent). Quota is US
 ## Outputs
 
 A successful task lists up to two artifacts: `model` (the 3D file: GLB by default, FBX with quad output, the converted format, or `.splat`) and `preview` (the rendered image, when Tripo returns one). Downloads ask Tripo for a fresh link first and are served without the channel key.
+
+## Through another New API gateway
+
+A second gateway can sell Tripo through yours. Install this plugin, 1.1.0 or later, on both gateways:
+
+- On the gateway that calls Tripo, set up the Task Plugin channel above.
+- On the other gateway, create a **New API** channel (type 60). Its base URL is the first gateway's address and its key is a token from the first gateway. Pick `byaiden_tripo` under Upstream task plugins and add the Tripo models.
+
+The outer gateway sends Tripo's own requests to the first gateway's `/byaiden_tripo/v3/...` paths with the token as a Bearer key and polls `/byaiden_tripo/v3/tasks/{task_id}` there. Processing tasks may reference an outer task id; the outer gateway passes on the first gateway's id. Models and previews download from the first gateway's `/v1/tasks/{task_id}/artifacts/{key}/content` with the token. Both gateways reserve the list price and settle on `credits_consumed`, which the first gateway's task reply carries, so the expressions above charge the same credits on both. Against a first gateway older than 1.1.0 the outer gateway keeps the reserved list price.
 
 ## Limits
 

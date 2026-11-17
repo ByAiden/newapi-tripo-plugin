@@ -55,7 +55,7 @@ test("manifest follows the community rules", () => {
   assert.equal(meta.apiVersion, 1);
   assert.equal(meta.key, meta.author.name.toLowerCase() + "_tripo");
   assert.match(meta.key, /^[a-z0-9_]{1,30}$/);
-  assert.equal(meta.version, "1.0.0");
+  assert.ok(readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8").includes("\nversion: " + meta.version + "\n"));
   assert.equal(meta.baseUrl, BASE);
   assert.equal(meta.author.url, "https://github.com/" + meta.author.name);
   assert.equal(meta.channelTypes, undefined);
@@ -319,13 +319,13 @@ test("content download asks Tripo for a fresh URL first", () => {
   };
 });
 
-test("query presenter hides credits and Tripo URLs", () => {
+test("query presenter keeps the billed credits and hides Tripo URLs", () => {
   const artifacts = { model: { key: "model", type: "file", url: "https://gw/model" }, preview: { key: "preview", type: "image", url: "https://gw/preview" } };
   const body = native.taskStatus({ artifacts }, { task_id: "task_pub", status: "SUCCESS", data: done(Object.assign({ normalize_scale: 1 }, SUCCESS.data.output)) });
   assert.equal(body.code, 0);
   assert.equal(body.data.task_id, "task_pub");
   assert.equal(body.data.status, "success");
-  assert.equal(body.data.credits_consumed, undefined);
+  assert.equal(body.data.credits_consumed, 20);
   assert.deepEqual(body.data.output, { normalize_scale: 1, model_url: "https://gw/model", rendered_image_url: "https://gw/preview" });
   assert.ok(!JSON.stringify(body).includes("cdn.tripo3d.ai"));
 
@@ -373,4 +373,73 @@ test("every usage example matches a request the plugin prices the same", () => {
   ];
   assert.equal(cases.length, meta.usageExamples.length);
   cases.forEach(([path, body], index) => assert.equal(credits(path, body), meta.usageExamples[index].facts.credits, meta.usageExamples[index].label));
+});
+
+test("through another New API gateway requests go under the plugin key with a Bearer token", () => {
+  assert.deepEqual(meta.upstreams, ["vendor", "new_api"]);
+  const gw = { baseUrl: "https://up.example/", apiKey: "sk-up", authHeader: "Bearer sk-up", upstream: { kind: "new_api" } };
+  const intent = decode("/v3/generation/text-to-model", { model: "v3.1-20260211", prompt: "chair" });
+  const ctx = Object.freeze(driver(intent, gw));
+  const request = plugin.buildSubmitRequest(ctx);
+  assert.equal(request.url, "https://up.example/" + meta.key + "/v3/generation/text-to-model");
+  assert.deepEqual(request.headers, { "Content-Type": "application/json", Accept: "application/json", Authorization: "Bearer sk-up" });
+  assert.deepEqual(request.body, { model: "v3.1-20260211", prompt: "chair", texture: true, pbr: true });
+  assert.deepEqual(plugin.extractUsage(ctx), { credits: 20 });
+  // Every native route of the plugin is served there under /{key}.
+  for (const path of Object.keys(DECODERS)) assert.ok(meta.routes.some((route) => route.path === path && route.type === "submit"), path);
+  assert.ok(meta.routes.some((route) => route.path === "/v3/tasks/:task_id" && route.type === "query"));
+
+  // The other gateway's presenter: its own task id in place of Tripo's.
+  const created = native.taskCreated({}, { task_id: "task_up1" });
+  assert.deepEqual(plugin.parseSubmitResponse(ctx, { status: 200, body: created }), { taskId: "task_up1", taskData: created });
+  const q = query({ taskId: "task_up1", baseUrl: "https://up.example", apiKey: "sk-up", upstream: { kind: "new_api" } });
+  assert.deepEqual(plugin.buildQueryRequest(q), { url: "https://up.example/" + meta.key + "/v3/tasks/task_up1", method: "GET", headers: { Accept: "application/json", Authorization: "Bearer sk-up" } });
+});
+
+test("through another New API gateway a finished task settles and downloads there", () => {
+  const artifacts = {
+    model: { key: "model", type: "file", url: "https://up.example/v1/tasks/task_up1/artifacts/model/content?access=a" },
+    preview: { key: "preview", type: "image", url: "https://up.example/v1/tasks/task_up1/artifacts/preview/content?access=b" },
+  };
+  const upstreamReply = native.taskStatus({ artifacts }, { task_id: "task_up1", status: "SUCCESS", data: done(SUCCESS.data.output, { credits_consumed: 17 }) });
+  assert.equal(upstreamReply.data.task_id, "task_up1");
+  assert.equal(upstreamReply.data.credits_consumed, 17);
+  const q = query({ taskId: "task_up1", baseUrl: "https://up.example", apiKey: "sk-up", upstream: { kind: "new_api" } });
+  assert.deepEqual(plugin.parseTaskResult(q, upstreamReply), { status: "SUCCESS", progress: "100%" });
+  assert.deepEqual(plugin.extractUsageOnComplete(q, { status: "SUCCESS" }, upstreamReply), { credits: 17 });
+  const task = { status: "SUCCESS", data: upstreamReply };
+  assert.deepEqual(plugin.listArtifacts(task).map((a) => a.key), ["model", "preview"]);
+  fetchImpl = () => {
+    throw new Error("no fetch through a gateway");
+  };
+  const content = plugin.buildContentRequest(Object.assign({}, q, { artifactKey: "model", data: upstreamReply, upstreamTaskId: "task_up1", clientRequest: { method: "GET" } }));
+  assert.deepEqual(content, { url: "https://up.example/v1/tasks/task_up1/artifacts/model/content", method: "GET", headers: { Authorization: "Bearer sk-up" } });
+  assert.equal(plugin.buildContentRequest(Object.assign({}, q, { artifactKey: "preview", data: upstreamReply, upstreamTaskId: "task_up1", clientRequest: { method: "HEAD" } })).method, "HEAD");
+  assert.throws(() => plugin.buildContentRequest(Object.assign({}, q, { artifactKey: "other", data: upstreamReply, upstreamTaskId: "task_up1", clientRequest: { method: "GET" } })), /artifact_not_found/);
+  // Running and failed replies of the other gateway.
+  const running = native.taskStatus({ artifacts: {} }, { task_id: "task_up1", status: "IN_PROGRESS", data: { code: 0, data: { task_id: "uuid-1", status: "running", progress: 40 } } });
+  assert.deepEqual(plugin.parseTaskResult(q, running), { status: "IN_PROGRESS", progress: "40%" });
+  const failed = native.taskStatus({ artifacts: {} }, { task_id: "task_up1", status: "FAILURE", fail_reason: "timed out", data: { code: 0, data: { task_id: "uuid-1", status: "running" } } });
+  assert.deepEqual(plugin.parseTaskResult(q, failed), { status: "FAILURE", reason: "timed out" });
+  // A first gateway older than 1.1.0 sends no credits_consumed: the reservation stands.
+  const old = { code: 0, data: { task_id: "task_up1", status: "success", output: { model_url: artifacts.model.url } } };
+  assert.equal(plugin.extractUsageOnComplete(q, { status: "SUCCESS" }, old), null);
+  fetchImpl = () => {
+    throw new Error("utils.fetch is not available");
+  };
+});
+
+test("through another New API gateway a follow-up task names the other gateway's task id", () => {
+  const intent = decode("/v3/models/texture", { input: "task_outer1" });
+  assert.deepEqual(intent.originTaskIds, ["task_outer1"]);
+  const request = plugin.buildSubmitRequest(driver(intent, { baseUrl: "https://up.example", apiKey: "sk-up", upstream: { kind: "new_api" }, originTasks: [{ taskId: "task_outer1", upstreamTaskId: "task_up1" }] }));
+  assert.equal(request.url, "https://up.example/" + meta.key + "/v3/models/texture");
+  assert.equal(request.body.input, "task_up1");
+});
+
+test("the plugin key copy matches the manifest", () => {
+  const source = readFileSync(new URL("../plugin.js", import.meta.url), "utf8");
+  const rest = source.slice(source.indexOf("\n};\n", source.indexOf("export const meta = {")));
+  assert.doesNotMatch(rest, /(^|[^A-Za-z0-9_$.])meta([^A-Za-z0-9_$]|$)/m);
+  assert.ok(rest.includes("const PLUGIN_KEY = " + JSON.stringify(meta.key) + ";"));
 });

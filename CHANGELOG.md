@@ -1,15 +1,17 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_tripo"
-version: "1.0.0"
+version: 1.1.0
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
 ---
+
 # Changelog
 
-## [1.0.0]
+## [1.1.0]
 
 ### Added
 
-- Tripo API v3 task plugin: text, image and multiview to 3D on the H Series (`v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123`) and P Series (`P1-20260311`, `P2-20260801`), image to Gaussian splat, and model texture, format conversion, auto rigging, animation retargeting and retopology on Tripo's own v3 paths. Tasks are billed in Tripo credits, reserved from the published price table and settled on the credits Tripo reports; the model file and preview image download through the gateway.
+- Works through another New API gateway. Bind the plugin to a New API channel (type 60) whose base URL is a gateway running this plugin and whose key is one of its tokens. Requests go to that gateway's `/byaiden_tripo/v3/...` routes with the token as a Bearer key, tasks are polled there, and models and previews download through its task artifact addresses.
+- The task reply of `GET /v3/tasks/{task_id}` now carries `credits_consumed` on finished tasks: the credits the gateway billed, so a gateway in front settles on the same count.

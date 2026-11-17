@@ -42,7 +42,7 @@ curl https://your-gateway.example/v3/generation/text-to-model \
   -d '{"model": "v3.1-20260211", "prompt": "a red panda wearing a scarf", "texture_quality": "detailed"}'
 ```
 
-返回 `{"code": 0, "data": {"task_id": "task_..."}}`。轮询 `GET /v3/tasks/task_...` 直到 `status` 为 `success`。返回内容保留 Tripo 的任务对象；`output.model_url` 和 `output.rendered_image_url` 是网关下载地址，在 Tripo 自身链接过期（约五分钟）后仍然可用。账户的 `credits_consumed` 不会返回。
+返回 `{"code": 0, "data": {"task_id": "task_..."}}`。轮询 `GET /v3/tasks/task_...` 直到 `status` 为 `success`。返回内容保留 Tripo 的任务对象；`output.model_url` 和 `output.rendered_image_url` 是网关下载地址，在 Tripo 自身链接过期（约五分钟）后仍然可用。任务完成后，`credits_consumed` 是网关计费用的积分数。
 
 ### 输入
 
@@ -77,6 +77,15 @@ curl https://your-gateway.example/v3/generation/text-to-model \
 ## 产物
 
 成功的任务最多列出两个产物：`model`（3D 文件：默认 GLB，四边面输出为 FBX，转换任务为目标格式，泼溅任务为 `.splat`）和 `preview`（Tripo 返回的渲染预览图）。下载时先向 Tripo 获取新链接，且不携带渠道密钥。
+
+## 经由另一个 New API 网关
+
+另一个网关可以通过你的网关转售 Tripo。两边都安装本插件 1.1.0 或更高版本：
+
+- 直接调用 Tripo 的网关：按上文配置任务插件渠道。
+- 另一个网关创建 **New API** 渠道（类型 60）：Base URL 填第一个网关的地址，密钥填第一个网关的令牌，在「上游任务插件」中选择 `byaiden_tripo`，并添加 Tripo 模型。
+
+外层网关把 Tripo 原生请求发到第一个网关的 `/byaiden_tripo/v3/...` 路径，令牌作 Bearer 密钥，并在那里查询 `/byaiden_tripo/v3/tasks/{task_id}`。处理类任务可以引用外层任务 ID，外层网关会换成第一个网关的任务 ID。模型和预览图从第一个网关的 `/v1/tasks/{task_id}/artifacts/{key}/content` 用令牌下载。两层都按价目预扣，并按第一个网关任务回复里的 `credits_consumed` 结算，所以上面的表达式在两层收取相同的积分。如果第一个网关的插件早于 1.1.0，外层保持预扣的价目价。
 
 ## 限制
 

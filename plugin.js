@@ -88,7 +88,7 @@ export const meta = {
     "en": "Tripo 3D generation (text, image and multiview to 3D on the H and P Series, image to Gaussian splat) and model processing (texture, format conversion, auto rigging, animation retargeting, retopology)",
     "zh": "Tripo 3D 生成（H 与 P 系列的文生 3D、图生 3D、多视图生 3D，图生高斯泼溅）与模型处理（重新贴图、格式转换、自动绑骨、动画重定向、重拓扑）"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "ByAiden",
     "url": "https://github.com/ByAiden"
@@ -109,6 +109,10 @@ export const meta = {
     "tripo-retopology"
   ],
   "fetchMode": "per_task",
+  "upstreams": [
+    "vendor",
+    "new_api"
+  ],
   "usageSchema": {
     "credits": {
       "type": "number",
@@ -281,6 +285,9 @@ export const meta = {
     }
   ]
 };
+
+// The gateway reads the manifest statically, so the code below uses this copy of its key.
+const PLUGIN_KEY = "byaiden_tripo";
 
 function trimmed(value) {
   return String(value === undefined || value === null ? "" : value).trim();
@@ -771,6 +778,18 @@ function authHeaders(ctx) {
   return { Accept: "application/json", Authorization: "Bearer " + ctx.apiKey };
 }
 
+// On a New API channel the same plugin answers on another gateway, which
+// serves Tripo's wire format under /<plugin key> and takes its own token as
+// the Bearer key. Its replies carry its own task ids, which this gateway
+// stores as the upstream ids.
+function viaGateway(ctx) {
+  return Boolean(ctx.upstream && ctx.upstream.kind === "new_api");
+}
+
+function apiRoot(ctx) {
+  return trimmed(ctx.baseUrl).replace(/\/+$/, "") + (viaGateway(ctx) ? "/" + PLUGIN_KEY : "");
+}
+
 // The task object of a Tripo reply ({code, data}); a bare task object is
 // accepted as well.
 function taskObject(body) {
@@ -835,15 +854,16 @@ function failureReason(task) {
   return message || (code ? "task failed (" + code + ")" : "task " + (status || "failed"));
 }
 
-// Tripo's task object without account details (credits_consumed) and with
-// the gateway's download addresses in place of Tripo's URLs, which expire
-// after a few minutes.
+// Tripo's task object with the gateway's download addresses in place of
+// Tripo's URLs, which expire after a few minutes. credits_consumed is the
+// count this gateway bills, so a gateway in front of it settles the same.
 function publicTask(data, taskId, artifacts) {
   const task = taskObject(data) || {};
   const out = { task_id: taskId };
   for (const key of ["type", "status", "progress", "error_code", "error_message", "created_at", "completed_at"]) {
     if (task[key] !== undefined) out[key] = task[key];
   }
+  if (task.status === "success" && typeof task.credits_consumed === "number" && Number.isFinite(task.credits_consumed)) out.credits_consumed = task.credits_consumed;
   if (plainObject(task.output)) {
     const output = {};
     const urls = {};
@@ -904,7 +924,7 @@ export const native = {
 export function buildSubmitRequest(ctx) {
   const body = storedRequest(ctx);
   return {
-    url: ctx.baseUrl + PATHS[body.type],
+    url: apiRoot(ctx) + PATHS[body.type],
     method: "POST",
     headers: Object.assign({ "Content-Type": "application/json" }, authHeaders(ctx)),
     body: upstreamBody(body, ctx.originTasks),
@@ -929,7 +949,7 @@ export function extractUsage(ctx) {
 
 export function buildQueryRequest(ctx) {
   return {
-    url: ctx.baseUrl + "/v3/tasks/" + encodeURIComponent(ctx.taskId),
+    url: apiRoot(ctx) + "/v3/tasks/" + encodeURIComponent(ctx.taskId),
     method: "GET",
     headers: authHeaders(ctx),
   };
@@ -985,7 +1005,16 @@ function artifactURL(data, key) {
 
 // Tripo's output URLs expire after about five minutes, so a download asks
 // Tripo for fresh ones first and falls back to the URL from the last poll.
+// Another gateway serves each file as an artifact of its own task.
 export function buildContentRequest(ctx) {
+  if (viaGateway(ctx)) {
+    if (!trimmed(ctx.upstreamTaskId) || !artifactURL(ctx.data, ctx.artifactKey)) throw new Error("artifact_not_found");
+    return {
+      url: trimmed(ctx.baseUrl).replace(/\/+$/, "") + "/v1/tasks/" + encodeURIComponent(ctx.upstreamTaskId) + "/artifacts/" + encodeURIComponent(ctx.artifactKey) + "/content",
+      method: ctx.clientRequest && ctx.clientRequest.method === "HEAD" ? "HEAD" : "GET",
+      headers: { Authorization: "Bearer " + ctx.apiKey },
+    };
+  }
   let url = "";
   if (trimmed(ctx.upstreamTaskId)) {
     try {

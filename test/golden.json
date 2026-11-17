@@ -1076,6 +1076,231 @@
         "method": "GET",
         "credentialless": true
       }
+    },
+    {
+      "name": "new_api: submit goes to the other gateway under the plugin key with its token",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://up.example",
+          "apiKey": "sk-up",
+          "authHeader": "Bearer sk-up",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public",
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.1-20260211",
+            "prompt": "chair",
+            "texture": true,
+            "pbr": true
+          },
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211"
+        }
+      ],
+      "expected": {
+        "url": "https://up.example/byaiden_tripo/v3/generation/text-to-model",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer sk-up"
+        },
+        "body": {
+          "model": "v3.1-20260211",
+          "prompt": "chair",
+          "texture": true,
+          "pbr": true
+        },
+        "action": "text_to_model"
+      }
+    },
+    {
+      "name": "new_api: the other gateway's task id is kept",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {
+          "baseUrl": "https://up.example",
+          "apiKey": "sk-up",
+          "authHeader": "Bearer sk-up",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public",
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.1-20260211",
+            "prompt": "chair",
+            "texture": true,
+            "pbr": true
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "code": 0,
+            "data": {
+              "task_id": "task_up1"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "taskId": "task_up1",
+        "taskData": {
+          "code": 0,
+          "data": {
+            "task_id": "task_up1"
+          }
+        }
+      }
+    },
+    {
+      "name": "new_api: query uses the plugin's own query route there",
+      "hook": "buildQueryRequest",
+      "args": [
+        {
+          "baseUrl": "https://up.example",
+          "apiKey": "sk-up",
+          "authHeader": "Bearer sk-up",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public",
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "taskId": "task_up1",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "data": null,
+          "state": null
+        }
+      ],
+      "expected": {
+        "url": "https://up.example/byaiden_tripo/v3/tasks/task_up1",
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer sk-up"
+        }
+      }
+    },
+    {
+      "name": "new_api: the other gateway's reply settles on its credits",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "baseUrl": "https://up.example",
+          "apiKey": "sk-up",
+          "authHeader": "Bearer sk-up",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public",
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "taskId": "task_up1",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "data": null,
+          "state": null
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "task_up1",
+            "type": "text_to_model",
+            "status": "success",
+            "progress": 100,
+            "credits_consumed": 17,
+            "output": {
+              "model_url": "https://up.example/v1/tasks/task_up1/artifacts/model/content?access=a"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "credits": 17
+      }
+    },
+    {
+      "name": "new_api: download goes through the other gateway's artifact address",
+      "hook": "buildContentRequest",
+      "args": [
+        {
+          "baseUrl": "https://up.example",
+          "apiKey": "sk-up",
+          "authHeader": "Bearer sk-up",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public",
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "taskId": "task_up1",
+          "action": "text_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "data": {
+            "code": 0,
+            "data": {
+              "task_id": "task_up1",
+              "type": "text_to_model",
+              "status": "success",
+              "progress": 100,
+              "credits_consumed": 17,
+              "output": {
+                "model_url": "https://up.example/v1/tasks/task_up1/artifacts/model/content?access=a"
+              }
+            }
+          },
+          "state": null,
+          "artifactKey": "model",
+          "upstreamTaskId": "task_up1",
+          "clientRequest": {
+            "method": "GET"
+          }
+        }
+      ],
+      "expected": {
+        "url": "https://up.example/v1/tasks/task_up1/artifacts/model/content",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer sk-up"
+        }
+      }
     }
   ]
 }
