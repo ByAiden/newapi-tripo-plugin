@@ -21,7 +21,7 @@ Clients call Tripo's own v3 paths and request bodies. Each path is also served u
 
 | Endpoint | What it does | Gateway model |
 | --- | --- | --- |
-| `POST /v3/generation/text-to-model` | Text to 3D | `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` (H Series), `P1-20260311`, `P2-20260801` (P Series), named in the body's `model` |
+| `POST /v3/generation/text-to-model` | Text to 3D | `v3.5-20261108` (H3.5 Preview), `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` (H Series), `P1-20260311`, `P2-20260801` (P Series), named in the body's `model` |
 | `POST /v3/generation/image-to-model` | Image to 3D | same as above |
 | `POST /v3/generation/multiview-to-model` | 2 to 4 views (front required) to 3D | same as above |
 | `POST /v3/generation/image-to-splat` | Image to Gaussian splat (`.splat`) | `tripo-splat` |
@@ -31,6 +31,12 @@ Clients call Tripo's own v3 paths and request bodies. Each path is also served u
 | `POST /v3/animations/retarget` | Apply 1 to 5 preset animations to a rigged model | `tripo-retarget` |
 | `POST /v3/mesh/decimate` | Retopology (`v1.0`, `v2.0`, `v3.0`) | `tripo-retopology` |
 | `GET /v3/tasks/{task_id}` | Task status and outputs | |
+
+### H3.5 Preview and retired v2.5
+
+- `v3.5-20261108` (H3.5 Preview) runs on all three generation endpoints. It takes `upscale` (true upscales a low-resolution input first; other models reject it), triangle `face_limit` up to 2,000,000 (5,000,000 with `geometry_quality: "detailed"`), and the other H Series options. It has no quad or smart low-poly output: `quad: true` or `smart_low_poly: true` is rejected before anything is sent to Tripo. Tripo marks the model, its parameters and its prices as preview, subject to change.
+- `v2.5-20250123` is retired according to Tripo's model and changelog pages: since 2026-12-01 it returns HTTP 400 (code 2015) as a geometry model, as `texture_version` and as a texture `model`. Its text-to-3D page no longer lists it. The plugin keeps it so existing channels keep their model lists; such requests fail at submission and are not charged. Remove it from your channels; a later version will drop it.
+- `texture_quality: "fast"` no longer needs `texture_version: "v3.5-20260815"`: Tripo runs it on texture v3.5 when `texture_version` (or the texture `model`) is omitted or `v3.0-20250812`.
 
 On the processing endpoints the body's `model` is Tripo's version field (texture, rig or retopology version), as in Tripo's docs; the gateway bills those tasks under the gateway model in the table.
 
@@ -43,7 +49,7 @@ curl https://your-gateway.example/v3/generation/text-to-model \
   -d '{"model": "v3.1-20260211", "prompt": "a red panda wearing a scarf", "texture_quality": "detailed"}'
 ```
 
-The reply is `{"code": 0, "data": {"task_id": "task_..."}}`. Poll `GET /v3/tasks/task_...` until `status` is `success`. The reply keeps Tripo's task object; `output.model_url` and `output.rendered_image_url` are gateway download addresses that keep working after Tripo's own links expire (about five minutes). On finished tasks `credits_consumed` is the credit count the gateway billed.
+The reply is `{"code": 0, "data": {"task_id": "task_..."}}`. Poll `GET /v3/tasks/task_...` until `status` is `success`. The reply keeps Tripo's task object; `output.model_url` and `output.rendered_image_url` are gateway download addresses that keep working after Tripo's own links expire (about five minutes). On finished tasks `credits_consumed` and `cost_amount` (USD, with `currency`) are what the gateway billed, as Tripo reported them.
 
 ### Inputs
 
@@ -54,24 +60,29 @@ The reply is `{"code": 0, "data": {"task_id": "task_..."}}`. Poll `GET /v3/tasks
 
 ## Billing
 
-The price table has one field, "Tripo credit unit price". Every task is charged by the Tripo credits it costs. Tripo sells credits at 1 credit = 0.01 USD, so the list-price expression is the same for every model:
+The price table has two fields that carry the same charge: "Tripo USD cost unit price" (`usd`) and "Tripo credit unit price" (`credits`). Since 2026-12-01 Tripo shows prices and balances in USD at 1 credit = 0.01 USD, so `usd` is always `credits` x 0.01. Price every model by `usd`:
 
 | Gateway model | Recommended expression (list price) | Example |
 | --- | --- | --- |
-| `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` | `tier("base", u("credits") * 0.01)` | text to 3D with standard texture: 20 credits = 0.20 USD = 100000 quota |
-| `P1-20260311` | `tier("base", u("credits") * 0.01)` | text to 3D with standard texture: 40 credits = 0.40 USD |
-| `P2-20260801` | `tier("base", u("credits") * 0.01)` | image to 3D with standard texture: 110 credits = 1.10 USD |
-| `tripo-splat` | `tier("base", u("credits") * 0.01)` | 30 credits = 0.30 USD |
-| `tripo-texture` | `tier("base", u("credits") * 0.01)` | standard 10, HD 20, 8K 30 credits |
-| `tripo-convert` | `tier("base", u("credits") * 0.01)` | basic 5, advanced 10 credits |
-| `tripo-rig` | `tier("base", u("credits") * 0.01)` | 25 credits |
-| `tripo-retarget` | `tier("base", u("credits") * 0.01)` | 10 credits per animation |
-| `tripo-retopology` | `tier("base", u("credits") * 0.01)` | v1.0 10, v2.0 30, v3.0 35 (quad 40) credits |
+| `v3.5-20261108` (H3.5 Preview) | `tier("base", u("usd"))` | image to 3D with standard texture: 0.40 USD = 200000 quota |
+| `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` | `tier("base", u("usd"))` | text to 3D with standard texture: 0.20 USD = 100000 quota |
+| `P1-20260311` | `tier("base", u("usd"))` | text to 3D with standard texture: 0.40 USD |
+| `P2-20260801` | `tier("base", u("usd"))` | image to 3D with standard texture: 1.10 USD |
+| `tripo-splat` | `tier("base", u("usd"))` | 0.30 USD |
+| `tripo-texture` | `tier("base", u("usd"))` | standard 0.10, HD 0.20, 8K 0.30 USD |
+| `tripo-convert` | `tier("base", u("usd"))` | basic 0.05, advanced 0.10 USD |
+| `tripo-rig` | `tier("base", u("usd"))` | 0.25 USD |
+| `tripo-retarget` | `tier("base", u("usd"))` | 0.10 USD per animation |
+| `tripo-retopology` | `tier("base", u("usd"))` | v1.0 0.10, v2.0 0.30, v3.0 0.35 (quad 0.40) USD |
 
-Multiply `0.01` by your margin (for example `0.012` for 20 percent). Quota is USD x 500000.
+Multiply by your margin, for example `tier("base", u("usd") * 1.2)` for 20 percent. Quota is USD x 500000. Expressions saved for earlier versions, `tier("base", u("credits") * 0.01)`, keep working and charge the same at list price.
 
-- At submission the gateway reserves the credits from Tripo's published price table (developers.tripo3d.ai/en/pricing): the base price by series and input type, plus texture (+10), HD texture (+10), 8K texture (+20), HD geometry (+20), quad (+5, H Series), smart low-poly (+10) and parts (+20). The plugin always sends `texture` and `pbr` so the reservation matches what Tripo renders.
-- When the task succeeds, it settles on the `credits_consumed` Tripo reports, which can be fractional on discounted accounts. A missing or zero value keeps the reservation.
+- At submission the gateway reserves the price from Tripo's published price table (developers.tripo3d.ai/en/pricing).
+  - H3.1, H3.0 and v2.5: base price 0.10 USD for text and 0.20 USD for image or multiview input, plus texture (+0.10), HD texture (+0.10), 8K texture (+0.20), HD geometry (+0.20), quad (+0.05), smart low-poly (+0.10) and parts (+0.20).
+  - H3.5 Preview: base price 0.30 USD for every input type, plus texture (+0.10), HD texture (+0.10), 8K texture (+0.20), HD geometry (+0.15) and parts (+0.30). `upscale` has no surcharge during the preview. These are Tripo's preview prices, which may change before general availability; the gateway settles on what Tripo reports, so a change only moves the reservation.
+  - P1 and P2: base price by input type plus texture add-ons, as in Tripo's table.
+  - The plugin always sends `texture` and `pbr` so the reservation matches what Tripo renders.
+- When the task succeeds, it settles on what Tripo reports: `usd` on `cost_amount` (USD, two decimals) and `credits` on `credits_consumed`. When only one of them is present, the other follows at 1 credit = 0.01 USD. A missing or zero value keeps the reservation. On discounted accounts `credits_consumed` can be fractional while `cost_amount` is rounded to the cent, so the two fields can differ by up to half a cent per task.
 - Failed and cancelled tasks are refunded; Tripo does not charge them either.
 - Format conversion is billed at the advanced price when any of `quad`, `face_limit`, `flatten_bottom`, `flatten_bottom_threshold`, `texture_size`, `texture_format`, `pivot_to_center_bottom` or `scale_factor` has a non-default value.
 
@@ -81,12 +92,12 @@ A successful task lists up to two artifacts: `model` (the 3D file: GLB by defaul
 
 ## Through another New API gateway
 
-A second gateway can sell Tripo through yours. Install this plugin, 1.1.0 or later, on both gateways:
+A second gateway can sell Tripo through yours. Install this plugin, 1.2.0 or later, on both gateways:
 
 - On the gateway that calls Tripo, set up the Task Plugin channel above.
 - On the other gateway, create a **New API** channel (type 60). Its base URL is the first gateway's address and its key is a token from the first gateway. Pick `byaiden_tripo` under Upstream task plugins and add the Tripo models.
 
-The outer gateway sends Tripo's own requests to the first gateway's `/byaiden_tripo/v3/...` paths with the token as a Bearer key and polls `/byaiden_tripo/v3/tasks/{task_id}` there. Processing tasks may reference an outer task id; the outer gateway passes on the first gateway's id. Models and previews download from the first gateway's `/v1/tasks/{task_id}/artifacts/{key}/content` with the token. Both gateways reserve the list price and settle on `credits_consumed`, which the first gateway's task reply carries, so the expressions above charge the same credits on both. Against a first gateway older than 1.1.0 the outer gateway keeps the reserved list price.
+The outer gateway sends Tripo's own requests to the first gateway's `/byaiden_tripo/v3/...` paths with the token as a Bearer key and polls `/byaiden_tripo/v3/tasks/{task_id}` there. Processing tasks may reference an outer task id; the outer gateway passes on the first gateway's id. Models and previews download from the first gateway's `/v1/tasks/{task_id}/artifacts/{key}/content` with the token. Both gateways reserve the list price and settle on `cost_amount` and `credits_consumed`, which the first gateway's task reply carries, so the expressions above charge the same on both. A first gateway on 1.1.0 passes only `credits_consumed`; the outer gateway then settles `usd` at credits x 0.01. Against a first gateway older than 1.1.0 the outer gateway keeps the reserved list price.
 
 ## Limits
 

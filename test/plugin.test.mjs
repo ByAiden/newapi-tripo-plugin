@@ -88,7 +88,7 @@ test("text to model sends texture defaults and reserves the list price", () => {
   assert.equal(request.action, "text_to_model");
   assert.deepEqual(request.body, { model: "v3.1-20260211", prompt: "A red panda", texture: true, pbr: true });
   assert.equal(new URL(request.url).host, new URL(meta.baseUrl).host);
-  assert.equal(plugin.extractUsage(driver(intent)).credits, 20);
+  assert.deepEqual(plugin.extractUsage(driver(intent)), { credits: 20, usd: 0.2 });
   assert.equal(plugin.extractUsage(Object.assign(driver(intent), { usagePurpose: "billing_ratios" })), null);
 });
 
@@ -133,7 +133,11 @@ test("generation validation", () => {
   assert.throws(() => decode(T, { model: "v2.5-20250123", prompt: "x", geometry_quality: "detailed" }), /requires a v3 model/);
   assert.throws(() => decode(T, { model: "v2.5-20250123", prompt: "x", quad: true }), /requires a v3 model/);
   assert.throws(() => decode(T, { model: "v3.1-20260211", prompt: "x", generate_parts: true }), /texture false and pbr false/);
-  assert.throws(() => decode(T, { model: "v3.1-20260211", prompt: "x", texture_quality: "fast" }), /requires texture_version v3.5/);
+  assert.throws(() => decode(T, { model: "v3.1-20260211", prompt: "x", texture_quality: "fast", texture_version: "v2.5-20250123" }), /requires texture_version v3.5/);
+  assert.throws(() => decode(T, { model: "v2.5-20250123", prompt: "x", texture_quality: "fast" }), /requires texture_version v3.5/);
+  // Tripo runs fast on texture v3.5 when texture_version is omitted or v3.0.
+  assert.equal(decode(T, { model: "v3.1-20260211", prompt: "x", texture_quality: "fast" }).requestBody.texture_quality, "fast");
+  assert.equal(decode(T, { model: "v3.1-20260211", prompt: "x", texture_quality: "fast", texture_version: "v3.0-20250812" }).requestBody.texture_version, "v3.0-20250812");
   assert.throws(() => decode(T, { model: "v3.1-20260211", prompt: "x", texture_quality: "ultra" }), /texture_quality must be one of/);
   assert.throws(() => decode(T, { model: "v3.1-20260211", prompt: "x", texture: "yes" }), /texture must be true or false/);
   assert.throws(() => decode(T, { model: "P1-20260311", prompt: "x", face_limit: 30000 }), /face_limit must be an integer from 50 to 20000/);
@@ -192,7 +196,8 @@ test("texture takes an earlier task and swaps in the Tripo task id", () => {
   const byURL = decode("/v3/models/texture", { input: "https://example.com/m.glb" });
   assert.equal(byURL.originTaskIds, undefined);
   assert.deepEqual(plugin.buildSubmitRequest(driver(byURL)).body, { input: "https://example.com/m.glb", model: "v3.0-20250812", texture_quality: "standard" });
-  assert.throws(() => decode("/v3/models/texture", { input: IMG, texture_quality: "fast" }), /requires model v3.5/);
+  assert.throws(() => decode("/v3/models/texture", { input: IMG, model: "v2.5-20250123", texture_quality: "fast" }), /requires model v3.5/);
+  assert.equal(decode("/v3/models/texture", { input: IMG, texture_quality: "fast" }).requestBody.texture_quality, "fast");
   assert.throws(() => decode("/v3/models/texture", { input: IMG, texture_prompt: { text: "x", image: IMG } }), /exactly one of text, image or images/);
   assert.throws(() => decode("/v3/models/texture", { input: IMG, texture_prompt: { image: IMG, style_image: IMG } }), /style_image is only valid with text/);
   assert.throws(() => decode("/v3/models/texture", {}), /input must be a string/);
@@ -279,13 +284,85 @@ test("query maps Tripo statuses", () => {
   assert.equal(plugin.parseTaskResult(query(), "oops", { status: 200, headers: {} }).status, "UNKNOWN");
 });
 
-test("completion settles on credits_consumed", () => {
-  assert.deepEqual(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, SUCCESS), { credits: 20 });
-  assert.deepEqual(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, done(SUCCESS.data.output, { credits_consumed: 17.5 })), { credits: 17.5 });
+test("completion settles on credits_consumed when Tripo reports no USD cost", () => {
+  assert.deepEqual(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, SUCCESS), { credits: 20, usd: 0.2 });
+  assert.deepEqual(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, done(SUCCESS.data.output, { credits_consumed: 17.5 })), { credits: 17.5, usd: 0.175 });
+  assert.deepEqual(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, done(SUCCESS.data.output, { credits_consumed: 33.33 })), { credits: 33.33, usd: 0.3333 });
   assert.equal(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, done(SUCCESS.data.output, { credits_consumed: 0 })), null);
   assert.equal(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, done(SUCCESS.data.output, { credits_consumed: undefined })), null);
   assert.equal(plugin.extractUsageOnComplete(query(), { status: "FAILURE" }, { code: 0, data: { status: "failed", credits_consumed: 20 } }), null);
-  assert.deepEqual(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, done(SUCCESS.data.output, { credits_consumed: 5000 })), { credits: 200 });
+  assert.deepEqual(plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, done(SUCCESS.data.output, { credits_consumed: 5000 })), { credits: 200, usd: 2 });
+});
+
+test("completion settles usd on Tripo's cost_amount", () => {
+  const settle = (extra) => plugin.extractUsageOnComplete(query(), { status: "SUCCESS" }, done(SUCCESS.data.output, extra));
+  // The documented reply: both fields, 1 credit = 0.01 USD.
+  assert.deepEqual(settle({ credits_consumed: 40, cost_amount: "0.40", currency: "USD" }), { credits: 40, usd: 0.4 });
+  // Each fact keeps its own field, so a discounted count is not rounded into the other.
+  assert.deepEqual(settle({ credits_consumed: 17.5, cost_amount: "0.18", currency: "USD" }), { credits: 17.5, usd: 0.18 });
+  // Only the USD field: credits follow it.
+  assert.deepEqual(settle({ credits_consumed: undefined, cost_amount: "0.30", currency: "USD" }), { credits: 30, usd: 0.3 });
+  assert.deepEqual(settle({ credits_consumed: undefined, cost_amount: "0.30" }), { credits: 30, usd: 0.3 });
+  // Another currency, malformed or zero amounts are ignored.
+  assert.deepEqual(settle({ credits_consumed: 20, cost_amount: "0.30", currency: "EUR" }), { credits: 20, usd: 0.2 });
+  assert.deepEqual(settle({ credits_consumed: 20, cost_amount: "abc", currency: "USD" }), { credits: 20, usd: 0.2 });
+  assert.deepEqual(settle({ credits_consumed: 20, cost_amount: "-1", currency: "USD" }), { credits: 20, usd: 0.2 });
+  assert.equal(settle({ credits_consumed: 0, cost_amount: "0.00", currency: "USD" }), null);
+  assert.deepEqual(settle({ credits_consumed: undefined, cost_amount: "99.00", currency: "USD" }), { credits: 200, usd: 2 });
+});
+
+test("H3.5 Preview runs on all three generation endpoints with its own prices", () => {
+  const T = "/v3/generation/text-to-model";
+  const I = "/v3/generation/image-to-model";
+  const M = "/v3/generation/multiview-to-model";
+  const H = "v3.5-20261108";
+  const views = [{ front: IMG }, { back: "https://example.com/b.png" }];
+  assert.ok(meta.models.includes(H));
+  for (const path of [T, I, M]) assert.ok(meta.routes.find((route) => route.path === path).models.includes(H), path);
+  assert.equal(credits(T, { model: H, prompt: "x", texture: false, pbr: false }), 30);
+  assert.equal(credits(T, { model: H, prompt: "x" }), 40);
+  assert.equal(credits(I, { model: H, input: IMG, texture: false, pbr: false }), 30);
+  assert.equal(credits(I, { model: H, input: IMG }), 40);
+  assert.equal(credits(M, { model: H, inputs: views, texture: false, pbr: false }), 30);
+  assert.equal(credits(M, { model: H, inputs: views }), 40);
+  assert.equal(credits(I, { model: H, input: IMG, texture_quality: "fast" }), 40);
+  assert.equal(credits(I, { model: H, input: IMG, texture_quality: "detailed" }), 50);
+  assert.equal(credits(I, { model: H, input: IMG, texture_quality: "extreme" }), 60);
+  assert.equal(credits(I, { model: H, input: IMG, geometry_quality: "detailed" }), 55);
+  assert.equal(credits(I, { model: H, input: IMG, geometry_quality: "detailed", texture_quality: "extreme" }), 75);
+  assert.equal(credits(T, { model: H, prompt: "x", texture: false, pbr: false, generate_parts: true }), 60);
+  assert.equal(credits(T, { model: H, prompt: "x", texture: false, pbr: false, generate_parts: true, geometry_quality: "detailed" }), 75);
+  assert.equal(credits(T, { model: H, prompt: "x", upscale: true }), 40, "upscale has no preview surcharge");
+  assert.deepEqual(plugin.extractUsage(driver(decode(I, { model: H, input: IMG }))), { credits: 40, usd: 0.4 });
+  // H3.1 prices are unchanged.
+  assert.equal(credits(I, { model: "v3.1-20260211", input: IMG, geometry_quality: "detailed" }), 50);
+  assert.equal(credits(T, { model: "v3.1-20260211", prompt: "x", texture: false, pbr: false, generate_parts: true }), 30);
+});
+
+test("H3.5 Preview refuses quad and smart low-poly before submit and takes upscale", () => {
+  const T = "/v3/generation/text-to-model";
+  const I = "/v3/generation/image-to-model";
+  const H = "v3.5-20261108";
+  assert.throws(() => decode(T, { model: H, prompt: "x", quad: true }), /quad is not available on v3\.5-20261108 \(H3\.5 Preview\)/);
+  assert.throws(() => decode(I, { model: H, input: IMG, smart_low_poly: true }), /smart_low_poly is not available on v3\.5-20261108/);
+  assert.throws(() => decode(T, { model: H, prompt: "x", quad: "yes" }), /quad must be true or false/);
+  // false asks for nothing and is not sent.
+  const off = decode(T, { model: H, prompt: "x", quad: false, smart_low_poly: false });
+  assert.deepEqual(plugin.buildSubmitRequest(driver(off)).body, { model: H, prompt: "x", texture: true, pbr: true });
+  // A stored request that carries quad (edited or replayed) is refused at submit too.
+  assert.throws(() => plugin.buildSubmitRequest(driver({ requestBody: { type: "text_to_model", model: H, prompt: "x", quad: true, texture: true, pbr: true }, model: H, action: "text_to_model" })), /quad is not available/);
+  assert.throws(() => plugin.extractUsage(driver({ requestBody: { type: "text_to_model", model: H, prompt: "x", smart_low_poly: true, texture: true, pbr: true }, model: H, action: "text_to_model" })), /smart_low_poly is not available/);
+
+  const up = decode(I, { model: H, input: IMG, upscale: true, face_limit: 5000000, geometry_quality: "detailed" });
+  assert.deepEqual(plugin.buildSubmitRequest(driver(up)).body, { model: H, input: IMG, upscale: true, texture: true, pbr: true, geometry_quality: "detailed", face_limit: 5000000 });
+  assert.throws(() => decode(I, { model: H, input: IMG, upscale: "true" }), /upscale must be true or false/);
+  assert.throws(() => decode(I, { model: "v3.1-20260211", input: IMG, upscale: true }), /upscale is not supported on v3\.1-20260211/);
+  assert.throws(() => decode(I, { model: "P2-20260801", input: IMG, upscale: false }), /upscale is not supported on P2/);
+  assert.equal(decode(I, { model: H, input: IMG, face_limit: 2000000 }).requestBody.face_limit, 2000000);
+  assert.throws(() => decode(I, { model: H, input: IMG, face_limit: 2000001 }), /face_limit must be an integer from 1 to 2000000/);
+  assert.throws(() => decode(I, { model: H, input: IMG, face_limit: 5000001, geometry_quality: "detailed" }), /from 1 to 5000000/);
+  assert.throws(() => decode(T, { model: H, prompt: "x", generate_parts: true }), /generate_parts requires texture false/);
+  assert.throws(() => decode(T, { model: H, prompt: "x", texture_quality: "fast", texture_version: "v2.5-20250123" }), /requires texture_version v3.5/);
 });
 
 test("artifacts are the model file and the preview image", () => {
@@ -326,6 +403,12 @@ test("query presenter keeps the billed credits and hides Tripo URLs", () => {
   assert.equal(body.data.task_id, "task_pub");
   assert.equal(body.data.status, "success");
   assert.equal(body.data.credits_consumed, 20);
+  assert.equal(body.data.cost_amount, undefined);
+  const withCost = native.taskStatus({ artifacts }, { task_id: "task_pub", status: "SUCCESS", data: done(SUCCESS.data.output, { cost_amount: "0.20", currency: "USD", files_expired: false }) });
+  assert.equal(withCost.data.cost_amount, "0.20");
+  assert.equal(withCost.data.currency, "USD");
+  const running = native.taskStatus({ artifacts: {} }, { task_id: "task_pub", status: "IN_PROGRESS", data: { code: 0, data: { task_id: "uuid-1", status: "running", cost_amount: "0.20", currency: "USD" } } });
+  assert.equal(running.data.cost_amount, undefined);
   assert.deepEqual(body.data.output, { normalize_scale: 1, model_url: "https://gw/model", rendered_image_url: "https://gw/preview" });
   assert.ok(!JSON.stringify(body).includes("cdn.tripo3d.ai"));
 
@@ -359,6 +442,8 @@ test("hooks do not mutate their arguments", () => {
 
 test("every usage example matches a request the plugin prices the same", () => {
   const cases = [
+    ["/v3/generation/image-to-model", { model: "v3.5-20261108", input: IMG }],
+    ["/v3/generation/text-to-model", { model: "v3.5-20261108", prompt: "x", texture: false, pbr: false, generate_parts: true, geometry_quality: "detailed" }],
     ["/v3/generation/text-to-model", { model: "v3.1-20260211", prompt: "x" }],
     ["/v3/generation/image-to-model", { model: "v3.1-20260211", input: IMG, texture_quality: "detailed" }],
     ["/v3/generation/image-to-model", { model: "v3.1-20260211", input: IMG, texture_quality: "detailed", geometry_quality: "detailed" }],
@@ -372,7 +457,8 @@ test("every usage example matches a request the plugin prices the same", () => {
     ["/v3/mesh/decimate", { input: IMG, model: "v3.0", quad: true }],
   ];
   assert.equal(cases.length, meta.usageExamples.length);
-  cases.forEach(([path, body], index) => assert.equal(credits(path, body), meta.usageExamples[index].facts.credits, meta.usageExamples[index].label));
+  cases.forEach(([path, body], index) => assert.deepEqual(plugin.extractUsage(driver(decode(path, body))), meta.usageExamples[index].facts, meta.usageExamples[index].label));
+  for (const example of meta.usageExamples) assert.equal(example.facts.usd, Math.round(example.facts.credits) / 100, example.label);
 });
 
 test("through another New API gateway requests go under the plugin key with a Bearer token", () => {
@@ -384,7 +470,7 @@ test("through another New API gateway requests go under the plugin key with a Be
   assert.equal(request.url, "https://up.example/" + meta.key + "/v3/generation/text-to-model");
   assert.deepEqual(request.headers, { "Content-Type": "application/json", Accept: "application/json", Authorization: "Bearer sk-up" });
   assert.deepEqual(request.body, { model: "v3.1-20260211", prompt: "chair", texture: true, pbr: true });
-  assert.deepEqual(plugin.extractUsage(ctx), { credits: 20 });
+  assert.deepEqual(plugin.extractUsage(ctx), { credits: 20, usd: 0.2 });
   // Every native route of the plugin is served there under /{key}.
   for (const path of Object.keys(DECODERS)) assert.ok(meta.routes.some((route) => route.path === path && route.type === "submit"), path);
   assert.ok(meta.routes.some((route) => route.path === "/v3/tasks/:task_id" && route.type === "query"));
@@ -406,7 +492,12 @@ test("through another New API gateway a finished task settles and downloads ther
   assert.equal(upstreamReply.data.credits_consumed, 17);
   const q = query({ taskId: "task_up1", baseUrl: "https://up.example", apiKey: "sk-up", upstream: { kind: "new_api" } });
   assert.deepEqual(plugin.parseTaskResult(q, upstreamReply), { status: "SUCCESS", progress: "100%" });
-  assert.deepEqual(plugin.extractUsageOnComplete(q, { status: "SUCCESS" }, upstreamReply), { credits: 17 });
+  assert.deepEqual(plugin.extractUsageOnComplete(q, { status: "SUCCESS" }, upstreamReply), { credits: 17, usd: 0.17 });
+  // A first gateway of 1.2.0 passes Tripo's USD cost on as well.
+  const usdReply = native.taskStatus({ artifacts }, { task_id: "task_up1", status: "SUCCESS", data: done(SUCCESS.data.output, { credits_consumed: 17.5, cost_amount: "0.18", currency: "USD" }) });
+  assert.equal(usdReply.data.cost_amount, "0.18");
+  assert.equal(usdReply.data.currency, "USD");
+  assert.deepEqual(plugin.extractUsageOnComplete(q, { status: "SUCCESS" }, usdReply), { credits: 17.5, usd: 0.18 });
   const task = { status: "SUCCESS", data: upstreamReply };
   assert.deepEqual(plugin.listArtifacts(task).map((a) => a.key), ["model", "preview"]);
   fetchImpl = () => {

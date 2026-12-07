@@ -81,7 +81,8 @@
         }
       ],
       "expected": {
-        "credits": 30
+        "credits": 30,
+        "usd": 0.3
       }
     },
     {
@@ -214,7 +215,8 @@
         }
       ],
       "expected": {
-        "credits": 110
+        "credits": 110,
+        "usd": 1.1
       }
     },
     {
@@ -369,7 +371,8 @@
         }
       ],
       "expected": {
-        "credits": 30
+        "credits": 30,
+        "usd": 0.3
       }
     },
     {
@@ -404,7 +407,8 @@
         }
       ],
       "expected": {
-        "credits": 20
+        "credits": 20,
+        "usd": 0.2
       }
     },
     {
@@ -503,7 +507,8 @@
         }
       ],
       "expected": {
-        "credits": 40
+        "credits": 40,
+        "usd": 0.4
       }
     },
     {
@@ -912,7 +917,7 @@
       }
     },
     {
-      "name": "completion settles on credits_consumed",
+      "name": "completion without a USD cost settles on credits_consumed",
       "hook": "extractUsageOnComplete",
       "args": [
         {
@@ -950,7 +955,8 @@
         }
       ],
       "expected": {
-        "credits": 20
+        "credits": 20,
+        "usd": 0.2
       }
     },
     {
@@ -1248,7 +1254,8 @@
         }
       ],
       "expected": {
-        "credits": 17
+        "credits": 17,
+        "usd": 0.17
       }
     },
     {
@@ -1300,6 +1307,361 @@
         "headers": {
           "Authorization": "Bearer sk-up"
         }
+      }
+    },
+    {
+      "name": "H3.5 image to model with upscale and detailed geometry",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "image_to_model",
+            "model": "v3.5-20261108",
+            "input": "https://example.com/cat.png",
+            "upscale": true,
+            "texture": true,
+            "pbr": true,
+            "geometry_quality": "detailed",
+            "face_limit": 5000000
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "image_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/generation/image-to-model",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "v3.5-20261108",
+          "input": "https://example.com/cat.png",
+          "upscale": true,
+          "texture": true,
+          "pbr": true,
+          "geometry_quality": "detailed",
+          "face_limit": 5000000
+        },
+        "action": "image_to_model"
+      }
+    },
+    {
+      "name": "H3.5 image to model with standard texture reserves 0.40 USD",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "image_to_model",
+            "model": "v3.5-20261108",
+            "input": "https://example.com/cat.png",
+            "texture": true,
+            "pbr": true
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "image_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 40,
+        "usd": 0.4
+      }
+    },
+    {
+      "name": "H3.5 text to model with parts and detailed geometry reserves 0.75 USD",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.5-20261108",
+            "prompt": "x",
+            "texture": false,
+            "pbr": false,
+            "generate_parts": true,
+            "geometry_quality": "detailed"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 75,
+        "usd": 0.75
+      }
+    },
+    {
+      "name": "H3.5 multiview without texture reserves 0.30 USD",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "multiview_to_model",
+            "model": "v3.5-20261108",
+            "inputs": [
+              {
+                "front": "https://example.com/cat.png"
+              },
+              {
+                "back": "https://example.com/b.png"
+              }
+            ],
+            "texture": false,
+            "pbr": false
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "multiview_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 30,
+        "usd": 0.3
+      }
+    },
+    {
+      "name": "quad is refused on H3.5",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.5-20261108",
+            "prompt": "x",
+            "quad": true,
+            "texture": true,
+            "pbr": true
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "quad is not available on v3.5-20261108 (H3.5 Preview)"
+    },
+    {
+      "name": "smart low-poly is refused on H3.5",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "image_to_model",
+            "model": "v3.5-20261108",
+            "input": "https://example.com/cat.png",
+            "smart_low_poly": true,
+            "texture": true,
+            "pbr": true
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "image_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "smart_low_poly is not available on v3.5-20261108 (H3.5 Preview)"
+    },
+    {
+      "name": "upscale is refused on H3.1",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "image_to_model",
+            "model": "v3.1-20260211",
+            "input": "https://example.com/cat.png",
+            "upscale": true,
+            "texture": true,
+            "pbr": true
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "image_to_model",
+          "model": "v3.1-20260211",
+          "upstreamModel": "v3.1-20260211",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "upscale is not supported on v3.1-20260211"
+    },
+    {
+      "name": "completion settles usd on cost_amount and credits on credits_consumed",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "image_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1",
+            "type": "image_to_model",
+            "status": "success",
+            "progress": 100,
+            "output": {
+              "model_url": "https://cdn.tripo3d.ai/out/model.glb",
+              "rendered_image_url": "https://cdn.tripo3d.ai/out/preview.webp"
+            },
+            "credits_consumed": 17.5,
+            "cost_amount": "0.18",
+            "currency": "USD"
+          }
+        }
+      ],
+      "expected": {
+        "credits": 17.5,
+        "usd": 0.18
+      }
+    },
+    {
+      "name": "completion with only cost_amount derives credits",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "taskId": "uuid-1",
+          "publicTaskId": "task_public",
+          "action": "image_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "data": null,
+          "state": null
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "code": 0,
+          "data": {
+            "task_id": "uuid-1",
+            "type": "image_to_model",
+            "status": "success",
+            "progress": 100,
+            "output": {
+              "model_url": "https://cdn.tripo3d.ai/out/model.glb",
+              "rendered_image_url": "https://cdn.tripo3d.ai/out/preview.webp"
+            },
+            "cost_amount": "0.40",
+            "currency": "USD"
+          }
+        }
+      ],
+      "expected": {
+        "credits": 40,
+        "usd": 0.4
       }
     }
   ]

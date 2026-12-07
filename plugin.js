@@ -1,10 +1,15 @@
 // Tripo API v3 (developers.tripo3d.ai): 3D models from text, an image or
-// multiview images on the H Series (v3.1, v3.0, v2.5) and P Series (P1, P2),
+// multiview images on the H Series (H3.5 Preview, v3.1, v3.0, v2.5) and P
+// Series (P1, P2),
 // Gaussian splats from an image, and the model processing steps texture,
 // format conversion, auto rigging, animation retargeting and retopology.
 // Each operation is one POST to its own v3 endpoint, polled at
 // GET /v3/tasks/{task_id}.
-const H_MODELS = ["v3.1-20260211", "v3.0-20250812", "v2.5-20250123"];
+// v2.5-20250123 was retired by Tripo on 2026-12-01 (HTTP 400, code 2015); it
+// stays listed so existing channels keep their model list.
+const H35_MODEL = "v3.5-20261108";
+const RETIRED_V25 = "v2.5-20250123";
+const H_MODELS = [H35_MODEL, "v3.1-20260211", "v3.0-20250812", RETIRED_V25];
 const P_MODELS = ["P1-20260311", "P2-20260801"];
 const GENERATION_MODELS = H_MODELS.concat(P_MODELS);
 
@@ -54,22 +59,28 @@ const RETOPOLOGY_MODELS = ["v3.0", "v2.0", "v1.0"];
 const DEFAULT_RETOPOLOGY_MODEL = "v2.0";
 // The highest face_limit each geometry model takes (Ultra mode on v3.x).
 const MAX_FACES = { "v3.1-20260211": 2000000, "v3.0-20250812": 2000000, "v2.5-20250123": 500000 };
+// H3.5 triangle caps by geometry_quality; it has no quad output.
+const H35_MAX_FACES = { standard: 2000000, detailed: 5000000 };
 const MAX_QUAD_FACES = 150000;
 
 // Tripo's published list prices in credits (developers.tripo3d.ai/en/pricing;
-// 1 credit = 0.01 USD). They reserve a task's charge; a finished task settles
-// on the credits_consumed Tripo reports.
+// Tripo now shows them in USD at 1 credit = 0.01 USD). They reserve a task's
+// charge; a finished task settles on the cost Tripo reports.
 const BASE_CREDITS = {
   H: { text_to_model: 10, image_to_model: 20, multiview_to_model: 20 },
+  // H3.5 Preview pricing: one base price for all three inputs.
+  "v3.5-20261108": { text_to_model: 30, image_to_model: 30, multiview_to_model: 30 },
   "P1-20260311": { text_to_model: 30, image_to_model: 40, multiview_to_model: 40 },
   "P2-20260801": { text_to_model: 100, image_to_model: 100, multiview_to_model: 100 },
 };
 const TEXTURE_CREDITS = 10;
 const TEXTURE_QUALITY_CREDITS = { fast: 0, standard: 0, detailed: 10, extreme: 20 };
 const GEOMETRY_DETAILED_CREDITS = 20;
+const H35_GEOMETRY_DETAILED_CREDITS = 15;
 const QUAD_CREDITS = 5;
 const SMART_LOW_POLY_CREDITS = 10;
 const GENERATE_PARTS_CREDITS = 20;
+const H35_GENERATE_PARTS_CREDITS = 30;
 const SPLAT_CREDITS = 30;
 const RETEXTURE_CREDITS = { fast: 10, standard: 10, detailed: 20, extreme: 30 };
 const CONVERT_CREDITS = { basic: 5, advanced: 10 };
@@ -78,6 +89,8 @@ const RETARGET_CREDITS_PER_ANIMATION = 10;
 const RETOPOLOGY_CREDITS = { "v3.0": 35, "v3.0-quad": 40, "v2.0": 30, "v1.0": 10 };
 // No published price exceeds this: a P2 multiview model with 8K texture is 130.
 const MAX_CREDITS = 200;
+const USD_PER_CREDIT = 0.01;
+const MAX_USD = MAX_CREDITS * USD_PER_CREDIT;
 
 export const meta = {
   "apiVersion": 1,
@@ -88,7 +101,7 @@ export const meta = {
     "en": "Tripo 3D generation (text, image and multiview to 3D on the H and P Series, image to Gaussian splat) and model processing (texture, format conversion, auto rigging, animation retargeting, retopology)",
     "zh": "Tripo 3D 生成（H 与 P 系列的文生 3D、图生 3D、多视图生 3D，图生高斯泼溅）与模型处理（重新贴图、格式转换、自动绑骨、动画重定向、重拓扑）"
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": {
     "name": "ByAiden",
     "url": "https://github.com/ByAiden"
@@ -96,6 +109,7 @@ export const meta = {
   "website": "https://developers.tripo3d.ai/",
   "baseUrl": "https://openapi.tripo3d.ai",
   "models": [
+    "v3.5-20261108",
     "v3.1-20260211",
     "v3.0-20250812",
     "v2.5-20250123",
@@ -121,73 +135,106 @@ export const meta = {
         "en": "Tripo credit unit price",
         "zh": "Tripo 积分单价"
       }
+    },
+    "usd": {
+      "type": "number",
+      "unit": "credit",
+      "description": {
+        "en": "Tripo USD cost unit price",
+        "zh": "Tripo 美元费用单价"
+      }
     }
   },
   "usageExamples": [
     {
+      "label": "H3.5 image to 3D, standard texture",
+      "facts": {
+        "credits": 40,
+        "usd": 0.4
+      }
+    },
+    {
+      "label": "H3.5 text to 3D, parts and HD geometry",
+      "facts": {
+        "credits": 75,
+        "usd": 0.75
+      }
+    },
+    {
       "label": "v3.1 text to 3D, standard texture",
       "facts": {
-        "credits": 20
+        "credits": 20,
+        "usd": 0.2
       }
     },
     {
       "label": "v3.1 image to 3D, HD texture",
       "facts": {
-        "credits": 40
+        "credits": 40,
+        "usd": 0.4
       }
     },
     {
       "label": "v3.1 image to 3D, HD texture and HD geometry",
       "facts": {
-        "credits": 60
+        "credits": 60,
+        "usd": 0.6
       }
     },
     {
       "label": "P1 text to 3D, standard texture",
       "facts": {
-        "credits": 40
+        "credits": 40,
+        "usd": 0.4
       }
     },
     {
       "label": "P2 image to 3D, standard texture",
       "facts": {
-        "credits": 110
+        "credits": 110,
+        "usd": 1.1
       }
     },
     {
       "label": "image to Gaussian splat",
       "facts": {
-        "credits": 30
+        "credits": 30,
+        "usd": 0.3
       }
     },
     {
       "label": "texture, standard",
       "facts": {
-        "credits": 10
+        "credits": 10,
+        "usd": 0.1
       }
     },
     {
       "label": "format conversion, basic",
       "facts": {
-        "credits": 5
+        "credits": 5,
+        "usd": 0.05
       }
     },
     {
       "label": "auto rig",
       "facts": {
-        "credits": 25
+        "credits": 25,
+        "usd": 0.25
       }
     },
     {
       "label": "retarget, 3 animations",
       "facts": {
-        "credits": 30
+        "credits": 30,
+        "usd": 0.3
       }
     },
     {
       "label": "retopology v3.0, quad",
       "facts": {
-        "credits": 40
+        "credits": 40,
+        "usd": 0.4
       }
     }
   ],
@@ -199,6 +246,7 @@ export const meta = {
       "decode": "textToModel",
       "render": "taskCreated",
       "models": [
+        "v3.5-20261108",
         "v3.1-20260211",
         "v3.0-20250812",
         "v2.5-20250123",
@@ -213,6 +261,7 @@ export const meta = {
       "decode": "imageToModel",
       "render": "taskCreated",
       "models": [
+        "v3.5-20261108",
         "v3.1-20260211",
         "v3.0-20250812",
         "v2.5-20250123",
@@ -227,6 +276,7 @@ export const meta = {
       "decode": "multiviewToModel",
       "render": "taskCreated",
       "models": [
+        "v3.5-20261108",
         "v3.1-20260211",
         "v3.0-20250812",
         "v2.5-20250123",
@@ -442,6 +492,8 @@ function checkFaceLimit(body, model) {
   } else if (model === "P2-20260801") {
     min = 48;
     max = body.quad ? 25000 : 50000;
+  } else if (model === H35_MODEL) {
+    max = H35_MAX_FACES[body.geometry_quality === "detailed" ? "detailed" : "standard"];
   } else max = body.quad ? MAX_QUAD_FACES : MAX_FACES[model];
   optionalInteger(body.face_limit, "face_limit", min, max);
 }
@@ -455,7 +507,8 @@ function generationRequest(source, type, model) {
   if (type === "image_to_model") fields.push("enable_image_autofix");
   if (isHModel(model)) fields.push("geometry_quality", "quad", "smart_low_poly", "generate_parts", "compress");
   if (model === "P2-20260801") fields.push("quad");
-  for (const key of ["geometry_quality", "smart_low_poly", "generate_parts", "compress", "quad"]) {
+  if (model === H35_MODEL) fields.push("upscale");
+  for (const key of ["geometry_quality", "smart_low_poly", "generate_parts", "compress", "quad", "upscale"]) {
     if (present(source[key]) && !fields.includes(key)) throw new Error(key + " is not supported on " + model);
   }
   rejectUnknown(source, fields);
@@ -475,9 +528,17 @@ function generationRequest(source, type, model) {
     const seed = optionalInteger(source[key], key, 0, null);
     if (seed !== undefined) body[key] = seed;
   }
-  for (const key of ["delight", "auto_size", "export_uv", "enable_image_autofix", "quad", "smart_low_poly", "generate_parts"]) {
+  for (const key of ["delight", "auto_size", "export_uv", "enable_image_autofix", "quad", "smart_low_poly", "generate_parts", "upscale"]) {
     const flag = optionalBoolean(source[key], key);
     if (flag !== undefined) body[key] = flag;
+  }
+  // H3.5 Preview has no quad or smart low-poly output and no price for them;
+  // a false value asks for nothing and is not sent.
+  if (model === H35_MODEL) {
+    for (const key of ["quad", "smart_low_poly"]) {
+      if (body[key]) throw new Error(key + " is not available on " + H35_MODEL + " (H3.5 Preview)");
+      delete body[key];
+    }
   }
   const texture = optionalBoolean(source.texture, "texture");
   const pbr = optionalBoolean(source.pbr, "pbr");
@@ -487,7 +548,10 @@ function generationRequest(source, type, model) {
   body.pbr = pbr === undefined ? true : pbr;
   if (present(source.texture_version)) body.texture_version = enumValue(source.texture_version, "texture_version", TEXTURE_VERSIONS);
   if (present(source.texture_quality)) body.texture_quality = enumValue(source.texture_quality, "texture_quality", TEXTURE_QUALITIES);
-  if (body.texture_quality === "fast" && body.texture_version !== FAST_TEXTURE_VERSION) throw new Error("texture_quality fast requires texture_version " + FAST_TEXTURE_VERSION);
+  // fast runs on texture v3.5, which Tripo also uses when texture_version is
+  // omitted or v3.0 on v3 and newer geometry.
+  if (body.texture_quality === "fast" && (body.texture_version === RETIRED_V25 || (!body.texture_version && model === RETIRED_V25)))
+    throw new Error("texture_quality fast requires texture_version " + FAST_TEXTURE_VERSION);
   if (present(source.geometry_quality)) {
     if (model === "v2.5-20250123") throw new Error("geometry_quality requires a v3 model");
     body.geometry_quality = enumValue(source.geometry_quality, "geometry_quality", ["standard", "detailed"]);
@@ -553,7 +617,7 @@ function operationRequest(source, type) {
     setInput(body, source, true);
     body.version = present(source.model) ? enumValue(source.model, "model", TEXTURE_VERSIONS) : "v3.0-20250812";
     body.texture_quality = present(source.texture_quality) ? enumValue(source.texture_quality, "texture_quality", TEXTURE_QUALITIES) : "standard";
-    if (body.texture_quality === "fast" && body.version !== FAST_TEXTURE_VERSION) throw new Error("texture_quality fast requires model " + FAST_TEXTURE_VERSION);
+    if (body.texture_quality === "fast" && body.version === RETIRED_V25) throw new Error("texture_quality fast requires model " + FAST_TEXTURE_VERSION);
     if (present(source.texture_prompt)) body.texture_prompt = textureGuide(source.texture_prompt);
     for (const key of ["pbr", "bake", "delight"]) {
       const flag = optionalBoolean(source[key], key);
@@ -706,10 +770,11 @@ function generationCredits(body) {
   let credits = (BASE_CREDITS[model] || BASE_CREDITS.H)[body.type];
   if (body.texture || body.pbr) credits += TEXTURE_CREDITS;
   credits += TEXTURE_QUALITY_CREDITS[body.texture_quality || "standard"];
-  if (body.geometry_quality === "detailed") credits += GEOMETRY_DETAILED_CREDITS;
+  const h35 = model === H35_MODEL;
+  if (body.geometry_quality === "detailed") credits += h35 ? H35_GEOMETRY_DETAILED_CREDITS : GEOMETRY_DETAILED_CREDITS;
   if (isHModel(model) && body.quad) credits += QUAD_CREDITS;
   if (body.smart_low_poly) credits += SMART_LOW_POLY_CREDITS;
-  if (body.generate_parts) credits += GENERATE_PARTS_CREDITS;
+  if (body.generate_parts) credits += h35 ? H35_GENERATE_PARTS_CREDITS : GENERATE_PARTS_CREDITS;
   return credits;
 }
 
@@ -739,6 +804,17 @@ function estimatedCredits(body) {
   else credits = RETOPOLOGY_CREDITS[body.version === "v3.0" && body.quad ? "v3.0-quad" : body.version];
   if (!(credits > 0)) throw new Error("this request has no Tripo price");
   return Math.min(credits, MAX_CREDITS);
+}
+
+// USD at Tripo's rate of 1 credit = 0.01 USD, kept to the 0.0001 USD that
+// two-decimal credit counts need.
+function usdOf(credits) {
+  return Math.round(credits * 100) / 10000;
+}
+
+// The usage facts of a credit count: credits and the same charge in USD.
+function usageOf(credits) {
+  return { credits: Math.min(credits, MAX_CREDITS), usd: Math.min(usdOf(credits), MAX_USD) };
 }
 
 function gatewayModel(type, model) {
@@ -854,6 +930,17 @@ function failureReason(task) {
   return message || (code ? "task failed (" + code + ")" : "task " + (status || "failed"));
 }
 
+// The USD cost Tripo reports on a finished task (cost_amount, a decimal
+// string such as "0.40", with currency USD), or null.
+function costAmount(task) {
+  const currency = trimmed(task.currency).toUpperCase();
+  if (currency && currency !== "USD") return null;
+  const value = trimmed(task.cost_amount);
+  if (!/^\d+(\.\d+)?$/.test(value)) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
+}
+
 // Tripo's task object with the gateway's download addresses in place of
 // Tripo's URLs, which expire after a few minutes. credits_consumed is the
 // count this gateway bills, so a gateway in front of it settles the same.
@@ -864,6 +951,10 @@ function publicTask(data, taskId, artifacts) {
     if (task[key] !== undefined) out[key] = task[key];
   }
   if (task.status === "success" && typeof task.credits_consumed === "number" && Number.isFinite(task.credits_consumed)) out.credits_consumed = task.credits_consumed;
+  if (task.status === "success" && costAmount(task) !== null) {
+    out.cost_amount = trimmed(task.cost_amount);
+    out.currency = "USD";
+  }
   if (plainObject(task.output)) {
     const output = {};
     const urls = {};
@@ -944,7 +1035,7 @@ export function parseSubmitResponse(ctx, resp) {
 export function extractUsage(ctx) {
   // Legacy per-call prices have no ratio to scale.
   if (ctx.usagePurpose === "billing_ratios") return null;
-  return { credits: estimatedCredits(storedRequest(ctx)) };
+  return usageOf(estimatedCredits(storedRequest(ctx)));
 }
 
 export function buildQueryRequest(ctx) {
@@ -977,14 +1068,22 @@ export function parseTaskResult(ctx, body) {
   return { status: "UNKNOWN", reason: "unrecognized status: " + (status || "none") };
 }
 
-// Tripo reports the credits it charged (fractional on discounted accounts).
-// A missing or zero count keeps the reserved list price.
+// Tripo reports what it charged twice: credits_consumed in credits
+// (fractional on discounted accounts) and, since 2026-12-01, cost_amount in
+// USD. usd settles on cost_amount when present, else on credits x 0.01;
+// credits settles on credits_consumed, else on cost_amount x 100. Without
+// either, or with zero, the reserved list price stays.
 export function extractUsageOnComplete(task, result, body) {
   const data = taskObject(body);
   if (!data || data.status !== "success") return null;
-  const credits = Number(data.credits_consumed);
-  if (!Number.isFinite(credits) || !(credits > 0)) return null;
-  return { credits: Math.min(credits, MAX_CREDITS) };
+  let credits = Number(data.credits_consumed);
+  if (!Number.isFinite(credits) || !(credits > 0)) credits = 0;
+  let usd = costAmount(data);
+  if (!(usd > 0)) usd = 0;
+  if (!credits && !usd) return null;
+  if (!credits) credits = Math.round(usd * 10000) / 100;
+  if (!usd) usd = usdOf(credits);
+  return { credits: Math.min(credits, MAX_CREDITS), usd: Math.min(usd, MAX_USD) };
 }
 
 export function listArtifacts(task) {
