@@ -64,16 +64,16 @@ The price table has two fields that carry the same charge: "Tripo USD cost unit 
 
 | Gateway model | Recommended expression (list price) | Example |
 | --- | --- | --- |
-| `v3.5-20261108` (H3.5 Preview) | `tier("base", u("usd"))` | image to 3D with standard texture: 0.40 USD = 200000 quota |
-| `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` | `tier("base", u("usd"))` | text to 3D with standard texture: 0.20 USD = 100000 quota |
-| `P1-20260311` | `tier("base", u("usd"))` | text to 3D with standard texture: 0.40 USD |
-| `P2-20260801` | `tier("base", u("usd"))` | image to 3D with standard texture: 1.10 USD |
-| `tripo-splat` | `tier("base", u("usd"))` | 0.30 USD |
-| `tripo-texture` | `tier("base", u("usd"))` | standard 0.10, HD 0.20, 8K 0.30 USD |
-| `tripo-convert` | `tier("base", u("usd"))` | basic 0.05, advanced 0.10 USD |
-| `tripo-rig` | `tier("base", u("usd"))` | 0.25 USD |
-| `tripo-retarget` | `tier("base", u("usd"))` | 0.10 USD per animation |
-| `tripo-retopology` | `tier("base", u("usd"))` | v1.0 0.10, v2.0 0.30, v3.0 0.35 (quad 0.40) USD |
+| `v3.5-20261108` (H3.5 Preview) | `tier("base", u("usd") * 1)` | image to 3D with standard texture: 0.40 USD = 200000 quota |
+| `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` | `tier("base", u("usd") * 1)` | text to 3D with standard texture: 0.20 USD = 100000 quota |
+| `P1-20260311` | `tier("base", u("usd") * 1)` | text to 3D with standard texture: 0.40 USD |
+| `P2-20260801` | `tier("base", u("usd") * 1)` | image to 3D with standard texture: 1.10 USD |
+| `tripo-splat` | `tier("base", u("usd") * 1)` | 0.30 USD |
+| `tripo-texture` | `tier("base", u("usd") * 1)` | standard 0.10, HD 0.20, 8K 0.30 USD |
+| `tripo-convert` | `tier("base", u("usd") * 1)` | basic 0.05, advanced 0.10 USD |
+| `tripo-rig` | `tier("base", u("usd") * 1)` | 0.25 USD |
+| `tripo-retarget` | `tier("base", u("usd") * 1)` | 0.10 USD per animation |
+| `tripo-retopology` | `tier("base", u("usd") * 1)` | v1.0 0.10, v2.0 0.30, v3.0 0.35 (quad 0.40) USD |
 
 Multiply by your margin, for example `tier("base", u("usd") * 1.2)` for 20 percent. Quota is USD x 500000. Expressions saved for earlier versions, `tier("base", u("credits") * 0.01)`, keep working and charge the same at list price.
 

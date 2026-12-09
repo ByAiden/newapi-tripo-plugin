@@ -101,7 +101,7 @@ export const meta = {
     "en": "Tripo 3D generation (text, image and multiview to 3D on the H and P Series, image to Gaussian splat) and model processing (texture, format conversion, auto rigging, animation retargeting, retopology)",
     "zh": "Tripo 3D 生成（H 与 P 系列的文生 3D、图生 3D、多视图生 3D，图生高斯泼溅）与模型处理（重新贴图、格式转换、自动绑骨、动画重定向、重拓扑）"
   },
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": {
     "name": "ByAiden",
     "url": "https://github.com/ByAiden"

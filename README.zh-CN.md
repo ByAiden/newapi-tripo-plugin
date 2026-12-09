@@ -63,16 +63,16 @@ curl https://your-gateway.example/v3/generation/text-to-model \
 
 | 网关模型 | 推荐表达式（原价） | 示例 |
 | --- | --- | --- |
-| `v3.5-20261108`（H3.5 预览版） | `tier("base", u("usd"))` | 图生 3D 标准贴图：0.40 美元 = 200000 额度 |
-| `v3.1-20260211`、`v3.0-20250812`、`v2.5-20250123` | `tier("base", u("usd"))` | 文生 3D 标准贴图：0.20 美元 = 100000 额度 |
-| `P1-20260311` | `tier("base", u("usd"))` | 文生 3D 标准贴图：0.40 美元 |
-| `P2-20260801` | `tier("base", u("usd"))` | 图生 3D 标准贴图：1.10 美元 |
-| `tripo-splat` | `tier("base", u("usd"))` | 0.30 美元 |
-| `tripo-texture` | `tier("base", u("usd"))` | 标准 0.10、高清 0.20、8K 0.30 美元 |
-| `tripo-convert` | `tier("base", u("usd"))` | 基础 0.05、高级 0.10 美元 |
-| `tripo-rig` | `tier("base", u("usd"))` | 0.25 美元 |
-| `tripo-retarget` | `tier("base", u("usd"))` | 每个动画 0.10 美元 |
-| `tripo-retopology` | `tier("base", u("usd"))` | v1.0 0.10、v2.0 0.30、v3.0 0.35（四边面 0.40）美元 |
+| `v3.5-20261108`（H3.5 预览版） | `tier("base", u("usd") * 1)` | 图生 3D 标准贴图：0.40 美元 = 200000 额度 |
+| `v3.1-20260211`、`v3.0-20250812`、`v2.5-20250123` | `tier("base", u("usd") * 1)` | 文生 3D 标准贴图：0.20 美元 = 100000 额度 |
+| `P1-20260311` | `tier("base", u("usd") * 1)` | 文生 3D 标准贴图：0.40 美元 |
+| `P2-20260801` | `tier("base", u("usd") * 1)` | 图生 3D 标准贴图：1.10 美元 |
+| `tripo-splat` | `tier("base", u("usd") * 1)` | 0.30 美元 |
+| `tripo-texture` | `tier("base", u("usd") * 1)` | 标准 0.10、高清 0.20、8K 0.30 美元 |
+| `tripo-convert` | `tier("base", u("usd") * 1)` | 基础 0.05、高级 0.10 美元 |
+| `tripo-rig` | `tier("base", u("usd") * 1)` | 0.25 美元 |
+| `tripo-retarget` | `tier("base", u("usd") * 1)` | 每个动画 0.10 美元 |
+| `tripo-retopology` | `tier("base", u("usd") * 1)` | v1.0 0.10、v2.0 0.30、v3.0 0.35（四边面 0.40）美元 |
 
 乘以你的加价系数即可，例如加价 20% 用 `tier("base", u("usd") * 1.2)`。额度 = 美元 x 500000。旧版本保存的表达式 `tier("base", u("credits") * 0.01)` 继续有效，按原价收取相同费用。
 
