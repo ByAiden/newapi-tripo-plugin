@@ -84,7 +84,8 @@ Multiply by your margin, for example `tier("base", u("usd") * 1.2)` for 20 perce
   - The plugin always sends `texture` and `pbr` so the reservation matches what Tripo renders.
 - When the task succeeds, it settles on what Tripo reports: `usd` on `cost_amount` (USD, two decimals) and `credits` on `credits_consumed`. When only one of them is present, the other follows at 1 credit = 0.01 USD. A missing or zero value keeps the reservation. On discounted accounts `credits_consumed` can be fractional while `cost_amount` is rounded to the cent, so the two fields can differ by up to half a cent per task.
 - Failed and cancelled tasks are refunded; Tripo does not charge them either.
-- Format conversion is billed at the advanced price when any of `quad`, `face_limit`, `flatten_bottom`, `flatten_bottom_threshold`, `texture_size`, `texture_format`, `pivot_to_center_bottom` or `scale_factor` has a non-default value.
+- Format conversion is billed at the advanced price when any of `quad`, `face_limit`, `flatten_bottom`, `flatten_bottom_threshold`, `texture_size`, `texture_format`, `pivot_to_center_bottom` or `scale_factor` has a non-default value, or when `scale_mode` / `scale_value` resize the model (everything except `scale_mode: "factor"` with `scale_value: 1`).
+- Format conversion scaling: `scale_mode` is `factor` (multiply by `scale_value`), `height` or `longest_side` (target size in meters, e.g. `0.1` for 100 mm). Send `scale_mode` and `scale_value` together and never with the legacy `scale_factor`; `scale_value` must be a JSON number above 0. OBJ takes `factor` only; `height` / `longest_side` accept 0.001 to 10 m on STL and 3MF and 0.001 to 1000 m on GLTF, USDZ and FBX, and on FBX need `fbx_preset` `blender` (default) or `bake_scale`. Requests breaking these rules are rejected before anything is sent or charged.
 
 ## Outputs
 

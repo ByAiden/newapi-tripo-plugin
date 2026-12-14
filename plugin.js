@@ -52,6 +52,7 @@ const ORIENTATIONS = ["+x", "-x", "-y", "+y"];
 const CONVERT_FORMATS = ["GLTF", "FBX", "USDZ", "OBJ", "STL", "3MF"];
 const TEXTURE_FORMATS = ["JPEG", "PNG", "WEBP", "BMP", "DPX", "HDR", "OPEN_EXR", "TARGA", "TIFF"];
 const FBX_PRESETS = ["blender", "3dsmax", "mixamo", "bake_scale"];
+const SCALE_MODES = ["factor", "height", "longest_side"];
 const RIG_MODELS = ["v1.0-20240301", "v2.5-20260210", "v3.0-20260909"];
 const RIG_TYPES = ["biped", "quadruped", "hexapod", "octopod", "avian", "serpentine", "aquatic", "others"];
 const RIG_SPECS = ["tripo", "mixamo", "actorcore", "unity", "unreal", "vrm"];
@@ -101,7 +102,7 @@ export const meta = {
     "en": "Tripo 3D generation (text, image and multiview to 3D on the H and P Series, image to Gaussian splat) and model processing (texture, format conversion, auto rigging, animation retargeting, retopology)",
     "zh": "Tripo 3D 生成（H 与 P 系列的文生 3D、图生 3D、多视图生 3D，图生高斯泼溅）与模型处理（重新贴图、格式转换、自动绑骨、动画重定向、重拓扑）"
   },
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": {
     "name": "ByAiden",
     "url": "https://github.com/ByAiden"
@@ -631,7 +632,7 @@ function operationRequest(source, type) {
     return body;
   }
   if (type === "convert_model") {
-    rejectUnknown(source, ["model", "input", "format", "quad", "force_symmetry", "face_limit", "flatten_bottom", "flatten_bottom_threshold", "texture_size", "texture_format", "bake", "pack_uv", "export_vertex_colors", "pivot_to_center_bottom", "scale_factor", "with_animation", "animate_in_place", "part_names", "export_orientation", "fbx_preset", "texture_packaging"]);
+    rejectUnknown(source, ["model", "input", "format", "quad", "force_symmetry", "face_limit", "flatten_bottom", "flatten_bottom_threshold", "texture_size", "texture_format", "bake", "pack_uv", "export_vertex_colors", "pivot_to_center_bottom", "scale_factor", "scale_mode", "scale_value", "with_animation", "animate_in_place", "part_names", "export_orientation", "fbx_preset", "texture_packaging"]);
     if (present(source.model)) throw new Error("model is not supported on format conversion");
     setInput(body, source, true);
     if (!present(source.format)) throw new Error("format is required");
@@ -656,6 +657,7 @@ function operationRequest(source, type) {
     if (present(source.texture_format)) body.texture_format = enumValue(source.texture_format, "texture_format", TEXTURE_FORMATS);
     if (present(source.export_orientation)) body.export_orientation = enumValue(source.export_orientation, "export_orientation", ORIENTATIONS);
     if (present(source.fbx_preset)) body.fbx_preset = enumValue(source.fbx_preset, "fbx_preset", FBX_PRESETS);
+    if (present(source.scale_mode) || present(source.scale_value)) convertScale(body, source);
     if (present(source.texture_packaging)) {
       body.texture_packaging = enumValue(source.texture_packaging, "texture_packaging", ["embedded", "zip"]);
       if (body.format !== "FBX") throw new Error("texture_packaging is only valid for FBX");
@@ -723,6 +725,26 @@ function operationRequest(source, type) {
   return body;
 }
 
+// scale_mode + scale_value on format conversion: sent together, never with
+// the legacy scale_factor; target sizes are meters within Tripo's per-format
+// range.
+function convertScale(body, source) {
+  if (!present(source.scale_mode) || !present(source.scale_value)) throw new Error("scale_mode and scale_value must be sent together");
+  if (present(source.scale_factor)) throw new Error("scale_factor cannot be combined with scale_mode or scale_value");
+  const mode = enumValue(source.scale_mode, "scale_mode", SCALE_MODES);
+  const value = optionalNumber(source.scale_value, "scale_value", 0);
+  if (value === 0) throw new Error("scale_value must be greater than 0");
+  if (mode !== "factor") {
+    if (body.format === "OBJ") throw new Error("OBJ takes scale_mode factor only");
+    const max = body.format === "STL" || body.format === "3MF" ? 10 : 1000;
+    if (value < 0.001 || value > max) throw new Error("scale_value for " + mode + " on " + body.format + " must be from 0.001 to " + max + " meters");
+    if (body.format === "FBX" && body.fbx_preset && body.fbx_preset !== "blender" && body.fbx_preset !== "bake_scale")
+      throw new Error("scale_mode " + mode + " on FBX requires fbx_preset blender or bake_scale");
+  }
+  body.scale_mode = mode;
+  body.scale_value = value;
+}
+
 // Validates a request and keeps only Tripo's documented fields, so an
 // unlisted field cannot change what the reserved charge covers. The result
 // carries the operation as type, as Tripo's task results name it.
@@ -788,7 +810,8 @@ function advancedConvert(body) {
     (present(body.texture_size) && body.texture_size !== 4096) ||
     (present(body.texture_format) && body.texture_format !== "JPEG") ||
     body.pivot_to_center_bottom === true ||
-    (present(body.scale_factor) && body.scale_factor !== 1)
+    (present(body.scale_factor) && body.scale_factor !== 1) ||
+    (present(body.scale_mode) && !(body.scale_mode === "factor" && body.scale_value === 1))
   );
 }
 

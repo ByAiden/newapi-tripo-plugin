@@ -83,7 +83,8 @@ curl https://your-gateway.example/v3/generation/text-to-model \
   - 插件始终显式发送 `texture` 和 `pbr`，使预扣与 Tripo 实际生成一致。
 - 任务成功后按 Tripo 返回的数值结算：`usd` 按 `cost_amount`（美元，两位小数），`credits` 按 `credits_consumed`。只返回其中一个时，另一个按 1 积分 = 0.01 美元换算。缺失或为 0 时保持预扣值。折扣账户的 `credits_consumed` 可能是小数，而 `cost_amount` 四舍五入到美分，所以两个字段每个任务最多可能相差半美分。
 - 失败和取消的任务全额退款，Tripo 也不会对其收费。
-- 格式转换中，`quad`、`face_limit`、`flatten_bottom`、`flatten_bottom_threshold`、`texture_size`、`texture_format`、`pivot_to_center_bottom` 或 `scale_factor` 任一取非默认值时按高级价计费。
+- 格式转换中，`quad`、`face_limit`、`flatten_bottom`、`flatten_bottom_threshold`、`texture_size`、`texture_format`、`pivot_to_center_bottom` 或 `scale_factor` 任一取非默认值，或 `scale_mode` / `scale_value` 实际改变尺寸（除 `scale_mode: "factor"` 且 `scale_value: 1` 外的所有组合）时，按高级价计费。
+- 格式转换缩放：`scale_mode` 可取 `factor`（按 `scale_value` 倍数缩放）、`height` 或 `longest_side`（目标尺寸，单位米，例如 100 毫米传 `0.1`）。`scale_mode` 与 `scale_value` 必须同时传入，且不能与旧字段 `scale_factor` 同时使用；`scale_value` 必须是大于 0 的 JSON 数字。OBJ 只支持 `factor`；`height` / `longest_side` 在 STL、3MF 上可取 0.001 到 10 米，在 GLTF、USDZ、FBX 上可取 0.001 到 1000 米，FBX 还要求 `fbx_preset` 为 `blender`（默认）或 `bake_scale`。不符合这些规则的请求在发送和扣费之前即被拒绝。
 
 ## 产物
 

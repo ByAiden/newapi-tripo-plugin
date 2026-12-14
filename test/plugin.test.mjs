@@ -221,6 +221,39 @@ test("format conversion prices basic and advanced options", () => {
   assert.throws(() => decode(C, { input: IMG, format: "FBX", model: "v1" }), /model is not supported/);
 });
 
+test("format conversion forwards scale_mode and scale_value and prices a real resize as advanced", () => {
+  const C = "/v3/models/convert";
+  const basic = decode(C, { input: "task_model", format: "GLTF", scale_mode: "FACTOR", scale_value: 1 });
+  assert.deepEqual(basic.requestBody, { type: "convert_model", input: "task_model", format: "GLTF", scale_mode: "factor", scale_value: 1 });
+  assert.deepEqual(plugin.extractUsage(driver(basic)), { credits: 5, usd: 0.05 });
+  const request = plugin.buildSubmitRequest(driver(basic, { originTasks: [{ taskId: "task_model", upstreamTaskId: "uuid-model" }] }));
+  assert.equal(request.url, BASE + "/v3/models/convert");
+  assert.deepEqual(request.body, { input: "uuid-model", format: "GLTF", scale_mode: "factor", scale_value: 1 });
+  assert.deepEqual(plugin.extractUsage(driver(decode(C, { input: IMG, format: "STL", scale_mode: "longest_side", scale_value: 0.1 }))), { credits: 10, usd: 0.1 });
+  assert.equal(credits(C, { input: IMG, format: "GLTF", scale_mode: "height", scale_value: 1 }), 10, "height 1 m is a resize");
+  assert.equal(credits(C, { input: IMG, format: "OBJ", scale_mode: "factor", scale_value: 2 }), 10);
+  assert.equal(credits(C, { input: IMG, format: "FBX", scale_mode: "height", scale_value: 1.8, fbx_preset: "bake_scale" }), 10);
+  assert.equal(credits(C, { input: IMG, format: "FBX", scale_mode: "longest_side", scale_value: 1000 }), 10);
+  const advanced = decode(C, { input: IMG, format: "3MF", scale_mode: "height", scale_value: 10 });
+  assert.deepEqual(plugin.buildSubmitRequest(driver(advanced)).body, { input: IMG, format: "3MF", scale_mode: "height", scale_value: 10 });
+  // The stored request is validated again by later hooks.
+  assert.deepEqual(plugin.extractUsage(driver(advanced)), { credits: 10, usd: 0.1 });
+  assert.throws(() => decode(C, { input: IMG, format: "GLTF", scale_mode: "factor" }), /must be sent together/);
+  assert.throws(() => decode(C, { input: IMG, format: "GLTF", scale_value: 2 }), /must be sent together/);
+  assert.throws(() => decode(C, { input: IMG, format: "GLTF", scale_mode: "factor", scale_value: 2, scale_factor: 2 }), /scale_factor cannot be combined/);
+  assert.throws(() => decode(C, { input: IMG, format: "GLTF", scale_mode: "factor", scale_value: 1, scale_factor: 1 }), /scale_factor cannot be combined/);
+  assert.throws(() => decode(C, { input: IMG, format: "GLTF", scale_mode: "width", scale_value: 1 }), /scale_mode must be one of factor, height, longest_side/);
+  assert.throws(() => decode(C, { input: IMG, format: "GLTF", scale_mode: "height", scale_value: "0.2" }), /scale_value must be a number/);
+  assert.throws(() => decode(C, { input: IMG, format: "GLTF", scale_mode: "factor", scale_value: 0 }), /greater than 0/);
+  assert.throws(() => decode(C, { input: IMG, format: "GLTF", scale_mode: "factor", scale_value: -1 }), /scale_value must be a number of at least 0/);
+  assert.throws(() => decode(C, { input: IMG, format: "OBJ", scale_mode: "height", scale_value: 0.2 }), /OBJ takes scale_mode factor only/);
+  assert.throws(() => decode(C, { input: IMG, format: "STL", scale_mode: "longest_side", scale_value: 11 }), /0\.001 to 10 meters/);
+  assert.throws(() => decode(C, { input: IMG, format: "3MF", scale_mode: "height", scale_value: 0.0005 }), /0\.001 to 10 meters/);
+  assert.throws(() => decode(C, { input: IMG, format: "USDZ", scale_mode: "height", scale_value: 1001 }), /0\.001 to 1000 meters/);
+  assert.throws(() => decode(C, { input: IMG, format: "FBX", scale_mode: "height", scale_value: 1, fbx_preset: "mixamo" }), /requires fbx_preset blender or bake_scale/);
+  assert.equal(credits(C, { input: IMG, format: "FBX", scale_mode: "factor", scale_value: 1, fbx_preset: "mixamo" }), 5, "factor works with any preset");
+});
+
 test("rigging and retargeting", () => {
   const rig = decode("/v3/animations/rig", { input: "task_model", model: "v3.0-20260909", spec: "vrm", out_format: "FBX" });
   assert.equal(rig.model, "tripo-rig");

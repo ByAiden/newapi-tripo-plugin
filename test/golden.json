@@ -1663,6 +1663,156 @@
         "credits": 40,
         "usd": 0.4
       }
+    },
+    {
+      "name": "convert with scale_mode factor and scale_value 1 reserves the basic price",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "convert_model",
+            "input": "https://example.com/model.glb",
+            "format": "GLTF",
+            "scale_mode": "factor",
+            "scale_value": 1
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "convert_model",
+          "model": "tripo-convert",
+          "upstreamModel": "tripo-convert",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 5,
+        "usd": 0.05
+      }
+    },
+    {
+      "name": "convert to a target longest side reserves the advanced price",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "convert_model",
+            "input": "https://example.com/model.glb",
+            "format": "STL",
+            "scale_mode": "longest_side",
+            "scale_value": 0.1
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "convert_model",
+          "model": "tripo-convert",
+          "upstreamModel": "tripo-convert",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 10,
+        "usd": 0.1
+      }
+    },
+    {
+      "name": "convert forwards scale_mode and scale_value",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "convert_model",
+            "input": "https://example.com/model.glb",
+            "format": "STL",
+            "scale_mode": "longest_side",
+            "scale_value": 0.1
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "convert_model",
+          "model": "tripo-convert",
+          "upstreamModel": "tripo-convert",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/models/convert",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "input": "https://example.com/model.glb",
+          "format": "STL",
+          "scale_mode": "longest_side",
+          "scale_value": 0.1
+        },
+        "action": "convert_model"
+      }
+    },
+    {
+      "name": "convert refuses scale_mode with scale_factor",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "convert_model",
+            "input": "https://example.com/model.glb",
+            "format": "GLTF",
+            "scale_mode": "factor",
+            "scale_value": 2,
+            "scale_factor": 2
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "convert_model",
+          "model": "tripo-convert",
+          "upstreamModel": "tripo-convert",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "scale_factor cannot be combined"
     }
   ]
 }
