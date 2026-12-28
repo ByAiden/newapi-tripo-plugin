@@ -1,5 +1,5 @@
 // Tripo API v3 (developers.tripo3d.ai): 3D models from text, an image or
-// multiview images on the H Series (H3.5 Preview, v3.1, v3.0, v2.5) and P
+// multiview images on the H Series (H3.5, v3.1, v3.0, v2.5) and P
 // Series (P1, P2),
 // Gaussian splats from an image, and the model processing steps texture,
 // format conversion, auto rigging, animation retargeting and retopology.
@@ -46,8 +46,9 @@ const MAX_TEXTURE_PROMPT_LENGTH = 1024;
 const MAX_ANIMATIONS = 5;
 const VIEWS = ["front", "left", "back", "right"];
 const TEXTURE_QUALITIES = ["fast", "standard", "detailed", "extreme"];
-const TEXTURE_VERSIONS = ["v3.5-20260815", "v3.0-20250812", "v2.5-20250123"];
-const FAST_TEXTURE_VERSION = "v3.5-20260815";
+const DEFAULT_TEXTURE_VERSION = "v3.5-20260815";
+const S_TEXTURE_VERSION = "S-v1.0-20261209";
+const TEXTURE_VERSIONS = [DEFAULT_TEXTURE_VERSION, S_TEXTURE_VERSION, "v3.0-20250812", RETIRED_V25];
 const ORIENTATIONS = ["+x", "-x", "-y", "+y"];
 const CONVERT_FORMATS = ["GLTF", "FBX", "USDZ", "OBJ", "STL", "3MF"];
 const TEXTURE_FORMATS = ["JPEG", "PNG", "WEBP", "BMP", "DPX", "HDR", "OPEN_EXR", "TARGA", "TIFF"];
@@ -56,7 +57,7 @@ const SCALE_MODES = ["factor", "height", "longest_side"];
 const RIG_MODELS = ["v1.0-20240301", "v2.5-20260210", "v3.0-20260909"];
 const RIG_TYPES = ["biped", "quadruped", "hexapod", "octopod", "avian", "serpentine", "aquatic", "others"];
 const RIG_SPECS = ["tripo", "mixamo", "actorcore", "unity", "unreal", "vrm"];
-const RETOPOLOGY_MODELS = ["v3.0", "v2.0", "v1.0"];
+const RETOPOLOGY_MODELS = ["v4.0", "v3.0", "v2.0", "v1.0"];
 const DEFAULT_RETOPOLOGY_MODEL = "v2.0";
 // The highest face_limit each geometry model takes (Ultra mode on v3.x).
 const MAX_FACES = { "v3.1-20260211": 2000000, "v3.0-20250812": 2000000, "v2.5-20250123": 500000 };
@@ -69,7 +70,7 @@ const MAX_QUAD_FACES = 150000;
 // charge; a finished task settles on the cost Tripo reports.
 const BASE_CREDITS = {
   H: { text_to_model: 10, image_to_model: 20, multiview_to_model: 20 },
-  // H3.5 Preview pricing: one base price for all three inputs.
+  // H3.5 pricing: one base price for all three inputs.
   "v3.5-20261108": { text_to_model: 30, image_to_model: 30, multiview_to_model: 30 },
   "P1-20260311": { text_to_model: 30, image_to_model: 40, multiview_to_model: 40 },
   "P2-20260801": { text_to_model: 100, image_to_model: 100, multiview_to_model: 100 },
@@ -87,7 +88,7 @@ const RETEXTURE_CREDITS = { fast: 10, standard: 10, detailed: 20, extreme: 30 };
 const CONVERT_CREDITS = { basic: 5, advanced: 10 };
 const RIG_CREDITS = 25;
 const RETARGET_CREDITS_PER_ANIMATION = 10;
-const RETOPOLOGY_CREDITS = { "v3.0": 35, "v3.0-quad": 40, "v2.0": 30, "v1.0": 10 };
+const RETOPOLOGY_CREDITS = { "v4.0": [35, 40], "v3.0": [35, 40], "v2.0": [30, 30], "v1.0": [10, 10] };
 // No published price exceeds this: a P2 multiview model with 8K texture is 130.
 const MAX_CREDITS = 200;
 const USD_PER_CREDIT = 0.01;
@@ -102,7 +103,7 @@ export const meta = {
     "en": "Tripo 3D generation (text, image and multiview to 3D on the H and P Series, image to Gaussian splat) and model processing (texture, format conversion, auto rigging, animation retargeting, retopology)",
     "zh": "Tripo 3D 生成（H 与 P 系列的文生 3D、图生 3D、多视图生 3D，图生高斯泼溅）与模型处理（重新贴图、格式转换、自动绑骨、动画重定向、重拓扑）"
   },
-  "version": "1.2.2",
+  "version": "1.3.0",
   "author": {
     "name": "ByAiden",
     "url": "https://github.com/ByAiden"
@@ -533,11 +534,11 @@ function generationRequest(source, type, model) {
     const flag = optionalBoolean(source[key], key);
     if (flag !== undefined) body[key] = flag;
   }
-  // H3.5 Preview has no quad or smart low-poly output and no price for them;
+  // H3.5 has no quad or smart low-poly output and no price for them;
   // a false value asks for nothing and is not sent.
   if (model === H35_MODEL) {
     for (const key of ["quad", "smart_low_poly"]) {
-      if (body[key]) throw new Error(key + " is not available on " + H35_MODEL + " (H3.5 Preview)");
+      if (body[key]) throw new Error(key + " is not available on " + H35_MODEL + " (H3.5)");
       delete body[key];
     }
   }
@@ -549,10 +550,11 @@ function generationRequest(source, type, model) {
   body.pbr = pbr === undefined ? true : pbr;
   if (present(source.texture_version)) body.texture_version = enumValue(source.texture_version, "texture_version", TEXTURE_VERSIONS);
   if (present(source.texture_quality)) body.texture_quality = enumValue(source.texture_quality, "texture_quality", TEXTURE_QUALITIES);
+  checkTextureQuality(body.texture_version, body.texture_quality);
   // fast runs on texture v3.5, which Tripo also uses when texture_version is
   // omitted or v3.0 on v3 and newer geometry.
   if (body.texture_quality === "fast" && (body.texture_version === RETIRED_V25 || (!body.texture_version && model === RETIRED_V25)))
-    throw new Error("texture_quality fast requires texture_version " + FAST_TEXTURE_VERSION);
+    throw new Error("texture_quality fast requires texture_version " + DEFAULT_TEXTURE_VERSION);
   if (present(source.geometry_quality)) {
     if (model === "v2.5-20250123") throw new Error("geometry_quality requires a v3 model");
     body.geometry_quality = enumValue(source.geometry_quality, "geometry_quality", ["standard", "detailed"]);
@@ -569,6 +571,11 @@ function generationRequest(source, type, model) {
   if (present(source.face_limit)) body.face_limit = source.face_limit;
   checkFaceLimit(body, model);
   return body;
+}
+
+function checkTextureQuality(version, quality) {
+  if (version === S_TEXTURE_VERSION && quality && quality !== "standard")
+    throw new Error(S_TEXTURE_VERSION + " requires texture_quality standard");
 }
 
 function textureGuide(value) {
@@ -616,9 +623,12 @@ function operationRequest(source, type) {
   if (type === "texture_model") {
     rejectUnknown(source, ["model", "input", "texture_prompt", "pbr", "texture_seed", "texture_alignment", "texture_quality", "part_names", "compress", "bake", "delight"]);
     setInput(body, source, true);
-    body.version = present(source.model) ? enumValue(source.model, "model", TEXTURE_VERSIONS) : "v3.0-20250812";
+    body.version = present(source.model) ? enumValue(source.model, "model", TEXTURE_VERSIONS) : DEFAULT_TEXTURE_VERSION;
+    // Explicit v3.5 enables de-lighting. Preserve the omitted-model default.
+    if (!present(source.model) && !present(source.delight)) body.delight = false;
     body.texture_quality = present(source.texture_quality) ? enumValue(source.texture_quality, "texture_quality", TEXTURE_QUALITIES) : "standard";
-    if (body.texture_quality === "fast" && body.version === RETIRED_V25) throw new Error("texture_quality fast requires model " + FAST_TEXTURE_VERSION);
+    checkTextureQuality(body.version, body.texture_quality);
+    if (body.texture_quality === "fast" && body.version === RETIRED_V25) throw new Error("texture_quality fast requires model " + DEFAULT_TEXTURE_VERSION);
     if (present(source.texture_prompt)) body.texture_prompt = textureGuide(source.texture_prompt);
     for (const key of ["pbr", "bake", "delight"]) {
       const flag = optionalBoolean(source[key], key);
@@ -711,14 +721,15 @@ function operationRequest(source, type) {
   const bake = optionalBoolean(source.bake, "bake");
   body.quad = quad === undefined ? false : quad;
   if (smartUV !== undefined) {
-    if (body.version !== "v3.0") throw new Error("smart_uv requires model v3.0");
+    if (body.version !== "v3.0" && body.version !== "v4.0") throw new Error("smart_uv requires model v3.0 or v4.0");
     body.smart_uv = smartUV;
   }
   if (body.version === "v1.0" && (bake !== undefined || present(source.part_names))) throw new Error("model v1.0 takes no bake or part_names");
   if (bake !== undefined) body.bake = bake;
   if (present(source.part_names)) body.part_names = partNames(source.part_names);
   if (present(source.face_limit)) {
-    if (body.version === "v3.0") optionalInteger(source.face_limit, "face_limit", 500, body.quad ? 10000 : 20000);
+    if (body.version === "v4.0") optionalInteger(source.face_limit, "face_limit", 500, body.quad ? 25000 : 20000);
+    else if (body.version === "v3.0") optionalInteger(source.face_limit, "face_limit", 500, body.quad ? 10000 : 20000);
     else optionalInteger(source.face_limit, "face_limit", 1, null);
     body.face_limit = source.face_limit;
   }
@@ -824,7 +835,7 @@ function estimatedCredits(body) {
   else if (body.type === "convert_model") credits = advancedConvert(body) ? CONVERT_CREDITS.advanced : CONVERT_CREDITS.basic;
   else if (body.type === "animate_rig") credits = RIG_CREDITS;
   else if (body.type === "animate_retarget") credits = RETARGET_CREDITS_PER_ANIMATION * (body.animations ? body.animations.length : 1);
-  else credits = RETOPOLOGY_CREDITS[body.version === "v3.0" && body.quad ? "v3.0-quad" : body.version];
+  else credits = RETOPOLOGY_CREDITS[body.version][body.quad ? 1 : 0];
   if (!(credits > 0)) throw new Error("this request has no Tripo price");
   return Math.min(credits, MAX_CREDITS);
 }

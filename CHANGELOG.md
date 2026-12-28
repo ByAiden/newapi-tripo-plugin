@@ -1,7 +1,7 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_tripo"
-version: 1.2.2
+version: 1.3.0
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
@@ -9,9 +9,13 @@ translations:
 
 # Changelog
 
-## [1.2.2]
+## [1.3.0]
 
 ### Added
 
-- Format conversion (`tripo-convert`) accepts Tripo's `scale_mode` (`factor`, `height`, `longest_side`) with `scale_value` and forwards them. Anything other than `scale_mode: "factor"` with `scale_value: 1` reserves the advanced price (0.10 USD); settlement still follows the cost Tripo reports.
-- Format conversion requests are rejected before anything is sent or charged when `scale_mode` and `scale_value` are not sent together, when they are combined with `scale_factor`, when OBJ gets a mode other than `factor`, when a target size is outside Tripo's range (0.001 to 10 m for STL and 3MF, 0.001 to 1000 m for GLTF, USDZ and FBX), or when FBX with `height` or `longest_side` uses an `fbx_preset` other than `blender` or `bake_scale`. Requests without these fields are unchanged.
+- Select `S-v1.0-20261209` with `texture_version` on all three generation routes or `model` on the texture route. It accepts standard quality only at the standard price. Texture v3.5 remains the default with the same de-lighting behavior.
+- Retopology `v4.0` supports `smart_uv` and targets 500–20,000 triangles (0.35 USD reserved) or 500–25,000 quads (0.40 USD reserved). The default remains v2.0.
+
+### Changed
+
+- H3.5 is generally available with the same model ID and prices. Upgrade both gateways to use the new version selectors in a two-layer setup.

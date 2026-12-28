@@ -182,6 +182,37 @@ test("image to splat", () => {
   assert.throws(() => decode("/v3/generation/image-to-splat", { input: "task_1" }), /http\(s\) URL/);
 });
 
+test("S texture is opt-in and standard only on processing and both generation series", () => {
+  const T = "/v3/generation/text-to-model";
+  const I = "/v3/generation/image-to-model";
+  const M = "/v3/generation/multiview-to-model";
+  const version = "S-v1.0-20261209";
+  const path = "/v3/models/texture";
+  const views = [{ front: IMG }, { back: "https://example.com/b.png" }];
+  for (const [route, input, price] of [
+    [path, { input: "https://example.com/a.glb", model: version }, 10],
+    [T, { model: "v3.5-20261108", prompt: "fish", texture_version: version }, 40],
+    [I, { model: "P1-20260311", input: IMG, texture_version: version }, 50],
+    [M, { model: "P2-20260801", inputs: views, texture_version: version }, 110],
+  ]) {
+    for (const options of [{}, { texture_quality: "standard", delight: false, pbr: true }]) {
+      const ctx = driver(decode(route, { ...input, ...options }));
+      const body = plugin.buildSubmitRequest(ctx).body;
+      assert.equal(body[route === path ? "model" : "texture_version"], version);
+      assert.equal(body.delight, options.delight);
+      assert.deepEqual(plugin.extractUsage(ctx), { credits: price, usd: price / 100 });
+      const middle = plugin.buildSubmitRequest({ ...ctx, upstream: { kind: "new_api" } });
+      assert.deepEqual(plugin.buildSubmitRequest(driver(decode(route, middle.body))).body, body);
+    }
+    for (const texture_quality of ["fast", "detailed", "extreme"]) {
+      assert.throws(() => decode(route, { ...input, texture_quality }), /standard/);
+    }
+  }
+  assert.throws(() => decode(path, { input: IMG, texture_version: version }), /texture_version/);
+  assert.equal(decode(path, { input: IMG, delight: true }).requestBody.delight, true);
+  assert.equal(decode(path, { input: IMG, model: "v3.0-20250812" }).requestBody.version, "v3.0-20250812");
+});
+
 test("texture takes an earlier task and swaps in the Tripo task id", () => {
   const intent = decode("/v3/models/texture", { input: "task_model", model: "v3.5-20260815", texture_quality: "fast", delight: false, texture_prompt: { text: "worn leather", style_image: IMG } });
   assert.equal(intent.model, "tripo-texture");
@@ -195,7 +226,7 @@ test("texture takes an earlier task and swaps in the Tripo task id", () => {
   assert.equal(credits("/v3/models/texture", { input: IMG, texture_quality: "extreme" }), 30);
   const byURL = decode("/v3/models/texture", { input: "https://example.com/m.glb" });
   assert.equal(byURL.originTaskIds, undefined);
-  assert.deepEqual(plugin.buildSubmitRequest(driver(byURL)).body, { input: "https://example.com/m.glb", model: "v3.0-20250812", texture_quality: "standard" });
+  assert.deepEqual(plugin.buildSubmitRequest(driver(byURL)).body, { input: "https://example.com/m.glb", model: "v3.5-20260815", delight: false, texture_quality: "standard" });
   assert.throws(() => decode("/v3/models/texture", { input: IMG, model: "v2.5-20250123", texture_quality: "fast" }), /requires model v3.5/);
   assert.equal(decode("/v3/models/texture", { input: IMG, texture_quality: "fast" }).requestBody.texture_quality, "fast");
   assert.throws(() => decode("/v3/models/texture", { input: IMG, texture_prompt: { text: "x", image: IMG } }), /exactly one of text, image or images/);
@@ -277,6 +308,26 @@ test("rigging and retargeting", () => {
   assert.throws(() => decode(R, { input: "task_rig", animations: ["1", "2", "3", "4", "5", "6"] }), /1 to 5/);
 });
 
+test("v4.0 adaptive retopology and topology-specific limits survive both gateways", () => {
+  const path = "/v3/mesh/decimate";
+  const base = { input: "https://example.com/a.glb", model: "v4.0" };
+  assert.equal(credits(path, base), 35);
+  for (const [quad, max, price] of [[false, 20000, 35], [true, 25000, 40]]) {
+    const input = { ...base, quad, smart_uv: true, part_names: ["body"], bake: false };
+    for (const face_limit of [500, max]) {
+      const body = { ...input, face_limit };
+      const ctx = driver(decode(path, body));
+      assert.deepEqual(plugin.extractUsage(ctx), { credits: price, usd: price / 100 });
+      const middle = plugin.buildSubmitRequest({ ...ctx, upstream: { kind: "new_api" } });
+      assert.deepEqual(middle.body, body);
+      assert.deepEqual(plugin.buildSubmitRequest(driver(decode(path, middle.body))).body, body);
+    }
+    for (const face_limit of [499, max + 1, 500.5]) {
+      assert.throws(() => decode(path, { ...input, face_limit }), /face_limit/);
+    }
+  }
+});
+
 test("retopology versions and quad pricing", () => {
   const D = "/v3/mesh/decimate";
   const intent = decode(D, { input: "task_model", face_limit: 5000 });
@@ -344,7 +395,7 @@ test("completion settles usd on Tripo's cost_amount", () => {
   assert.deepEqual(settle({ credits_consumed: undefined, cost_amount: "99.00", currency: "USD" }), { credits: 200, usd: 2 });
 });
 
-test("H3.5 Preview runs on all three generation endpoints with its own prices", () => {
+test("H3.5 runs on all three generation endpoints with its own prices", () => {
   const T = "/v3/generation/text-to-model";
   const I = "/v3/generation/image-to-model";
   const M = "/v3/generation/multiview-to-model";
@@ -365,18 +416,18 @@ test("H3.5 Preview runs on all three generation endpoints with its own prices", 
   assert.equal(credits(I, { model: H, input: IMG, geometry_quality: "detailed", texture_quality: "extreme" }), 75);
   assert.equal(credits(T, { model: H, prompt: "x", texture: false, pbr: false, generate_parts: true }), 60);
   assert.equal(credits(T, { model: H, prompt: "x", texture: false, pbr: false, generate_parts: true, geometry_quality: "detailed" }), 75);
-  assert.equal(credits(T, { model: H, prompt: "x", upscale: true }), 40, "upscale has no preview surcharge");
+  assert.equal(credits(T, { model: H, prompt: "x", upscale: true }), 40, "upscale has no surcharge");
   assert.deepEqual(plugin.extractUsage(driver(decode(I, { model: H, input: IMG }))), { credits: 40, usd: 0.4 });
   // H3.1 prices are unchanged.
   assert.equal(credits(I, { model: "v3.1-20260211", input: IMG, geometry_quality: "detailed" }), 50);
   assert.equal(credits(T, { model: "v3.1-20260211", prompt: "x", texture: false, pbr: false, generate_parts: true }), 30);
 });
 
-test("H3.5 Preview refuses quad and smart low-poly before submit and takes upscale", () => {
+test("H3.5 refuses quad and smart low-poly before submit and takes upscale", () => {
   const T = "/v3/generation/text-to-model";
   const I = "/v3/generation/image-to-model";
   const H = "v3.5-20261108";
-  assert.throws(() => decode(T, { model: H, prompt: "x", quad: true }), /quad is not available on v3\.5-20261108 \(H3\.5 Preview\)/);
+  assert.throws(() => decode(T, { model: H, prompt: "x", quad: true }), /quad is not available on v3\.5-20261108 \(H3\.5\)/);
   assert.throws(() => decode(I, { model: H, input: IMG, smart_low_poly: true }), /smart_low_poly is not available on v3\.5-20261108/);
   assert.throws(() => decode(T, { model: H, prompt: "x", quad: "yes" }), /quad must be true or false/);
   // false asks for nothing and is not sent.

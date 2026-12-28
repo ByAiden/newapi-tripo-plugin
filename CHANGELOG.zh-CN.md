@@ -1,15 +1,19 @@
 ---
 changelogVersion: 1
 plugin: "byaiden_tripo"
-version: 1.2.2
+version: 1.3.0
 locale: "zh-CN"
 ---
 
 # Changelog
 
-## [1.2.2]
+## [1.3.0]
 
 ### Added
 
-- 格式转换（`tripo-convert`）支持并转发 Tripo 的 `scale_mode`（`factor`、`height`、`longest_side`）和 `scale_value`。除 `scale_mode: "factor"` 且 `scale_value: 1` 外，一律按高级价（0.10 美元）预扣；结算仍以 Tripo 返回的实际费用为准。
-- 以下格式转换请求在发送和扣费之前即被拒绝：`scale_mode` 与 `scale_value` 未同时传入；与 `scale_factor` 同时使用；OBJ 使用 `factor` 以外的模式；目标尺寸超出 Tripo 的范围（STL、3MF 为 0.001 到 10 米，GLTF、USDZ、FBX 为 0.001 到 1000 米）；FBX 使用 `height` 或 `longest_side` 时 `fbx_preset` 不是 `blender` 或 `bake_scale`。不带这些字段的请求行为不变。
+- 在三个生成接口用 `texture_version`、在贴图接口用 `model` 选择 `S-v1.0-20261209`。只接受标准质量，沿用标准价格。默认贴图仍为 v3.5，省略版本时保留原有去光照行为。
+- 重拓扑 `v4.0` 支持 `smart_uv`，三角面目标为 500–20,000，预扣 0.35 美元，四边面目标为 500–25,000，预扣 0.40 美元。默认仍为 v2.0。
+
+### Changed
+
+- H3.5 已正式发布，模型 ID 和价格不变。双层网关请同时升级以使用新版本参数。

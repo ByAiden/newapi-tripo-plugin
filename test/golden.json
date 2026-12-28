@@ -1507,7 +1507,7 @@
           "publicTaskId": "task_public"
         }
       ],
-      "expectedError": "quad is not available on v3.5-20261108 (H3.5 Preview)"
+      "expectedError": "quad is not available on v3.5-20261108 (H3.5)"
     },
     {
       "name": "smart low-poly is refused on H3.5",
@@ -1540,7 +1540,7 @@
           "publicTaskId": "task_public"
         }
       ],
-      "expectedError": "smart_low_poly is not available on v3.5-20261108 (H3.5 Preview)"
+      "expectedError": "smart_low_poly is not available on v3.5-20261108 (H3.5)"
     },
     {
       "name": "upscale is refused on H3.1",
@@ -1813,6 +1813,518 @@
         }
       ],
       "expectedError": "scale_factor cannot be combined"
+    },
+    {
+      "name": "textureModel default v3.5 submission",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "texture_model",
+            "input": "https://example.com/input.glb",
+            "version": "v3.5-20260815",
+            "delight": false,
+            "texture_quality": "standard"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "texture_model",
+          "model": "tripo-texture",
+          "upstreamModel": "tripo-texture",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/models/texture",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "input": "https://example.com/input.glb",
+          "texture_quality": "standard",
+          "delight": false,
+          "model": "v3.5-20260815"
+        },
+        "action": "texture_model"
+      }
+    },
+    {
+      "name": "textureModel default v3.5 reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "texture_model",
+            "input": "https://example.com/input.glb",
+            "version": "v3.5-20260815",
+            "delight": false,
+            "texture_quality": "standard"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "texture_model",
+          "model": "tripo-texture",
+          "upstreamModel": "tripo-texture",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 10,
+        "usd": 0.1
+      }
+    },
+    {
+      "name": "textureModel S-v1.0-20261209 submission",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "texture_model",
+            "input": "https://example.com/input.glb",
+            "version": "S-v1.0-20261209",
+            "texture_quality": "standard",
+            "pbr": true,
+            "delight": false
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "texture_model",
+          "model": "tripo-texture",
+          "upstreamModel": "tripo-texture",
+          "baseUrl": "https://middle.example",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://middle.example/byaiden_tripo/v3/models/texture",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "input": "https://example.com/input.glb",
+          "texture_quality": "standard",
+          "pbr": true,
+          "delight": false,
+          "model": "S-v1.0-20261209"
+        },
+        "action": "texture_model"
+      }
+    },
+    {
+      "name": "textureModel S-v1.0-20261209 reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "texture_model",
+            "input": "https://example.com/input.glb",
+            "version": "S-v1.0-20261209",
+            "texture_quality": "standard",
+            "pbr": true,
+            "delight": false
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "texture_model",
+          "model": "tripo-texture",
+          "upstreamModel": "tripo-texture",
+          "baseUrl": "https://middle.example",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 10,
+        "usd": 0.1
+      }
+    },
+    {
+      "name": "textureModel S-v1.0-20261209 invalid options",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "texture_model",
+            "input": "https://example.com/input.glb",
+            "version": "S-v1.0-20261209",
+            "texture_quality": "fast",
+            "pbr": true,
+            "delight": false
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "texture_model",
+          "model": "tripo-texture",
+          "upstreamModel": "tripo-texture",
+          "baseUrl": "https://middle.example",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "standard"
+    },
+    {
+      "name": "textToModel v3.5-20261108 submission",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.5-20261108",
+            "prompt": "owl",
+            "texture": true,
+            "pbr": true,
+            "texture_version": "S-v1.0-20261209"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/generation/text-to-model",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "model": "v3.5-20261108",
+          "prompt": "owl",
+          "texture": true,
+          "pbr": true,
+          "texture_version": "S-v1.0-20261209"
+        },
+        "action": "text_to_model"
+      }
+    },
+    {
+      "name": "textToModel v3.5-20261108 reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "text_to_model",
+            "model": "v3.5-20261108",
+            "prompt": "owl",
+            "texture": true,
+            "pbr": true,
+            "texture_version": "S-v1.0-20261209"
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "text_to_model",
+          "model": "v3.5-20261108",
+          "upstreamModel": "v3.5-20261108",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 40,
+        "usd": 0.4
+      }
+    },
+    {
+      "name": "retopologize v4.0 submission",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "highpoly_to_lowpoly",
+            "input": "https://example.com/input.glb",
+            "version": "v4.0",
+            "quad": false,
+            "smart_uv": true,
+            "face_limit": 20000
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "highpoly_to_lowpoly",
+          "model": "tripo-retopology",
+          "upstreamModel": "tripo-retopology",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://openapi.tripo3d.ai/v3/mesh/decimate",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "input": "https://example.com/input.glb",
+          "quad": false,
+          "smart_uv": true,
+          "face_limit": 20000,
+          "model": "v4.0"
+        },
+        "action": "highpoly_to_lowpoly"
+      }
+    },
+    {
+      "name": "retopologize v4.0 reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "highpoly_to_lowpoly",
+            "input": "https://example.com/input.glb",
+            "version": "v4.0",
+            "quad": false,
+            "smart_uv": true,
+            "face_limit": 20000
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "highpoly_to_lowpoly",
+          "model": "tripo-retopology",
+          "upstreamModel": "tripo-retopology",
+          "baseUrl": "https://openapi.tripo3d.ai",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "vendor"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 35,
+        "usd": 0.35
+      }
+    },
+    {
+      "name": "retopologize v4.0 quad submission",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "requestBody": {
+            "type": "highpoly_to_lowpoly",
+            "input": "https://example.com/input.glb",
+            "version": "v4.0",
+            "quad": true,
+            "face_limit": 25000
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "highpoly_to_lowpoly",
+          "model": "tripo-retopology",
+          "upstreamModel": "tripo-retopology",
+          "baseUrl": "https://middle.example",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "url": "https://middle.example/byaiden_tripo/v3/mesh/decimate",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Authorization": "Bearer test-key"
+        },
+        "body": {
+          "input": "https://example.com/input.glb",
+          "quad": true,
+          "face_limit": 25000,
+          "model": "v4.0"
+        },
+        "action": "highpoly_to_lowpoly"
+      }
+    },
+    {
+      "name": "retopologize v4.0 quad reservation",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "highpoly_to_lowpoly",
+            "input": "https://example.com/input.glb",
+            "version": "v4.0",
+            "quad": true,
+            "face_limit": 25000
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "highpoly_to_lowpoly",
+          "model": "tripo-retopology",
+          "upstreamModel": "tripo-retopology",
+          "baseUrl": "https://middle.example",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expected": {
+        "credits": 40,
+        "usd": 0.4
+      }
+    },
+    {
+      "name": "retopologize v4.0 quad invalid options",
+      "hook": "extractUsage",
+      "args": [
+        {
+          "requestBody": {
+            "type": "highpoly_to_lowpoly",
+            "input": "https://example.com/input.glb",
+            "version": "v4.0",
+            "quad": true,
+            "face_limit": 25001
+          },
+          "requestHeaders": {
+            "Content-Type": "application/json",
+            "Accept": ""
+          },
+          "action": "highpoly_to_lowpoly",
+          "model": "tripo-retopology",
+          "upstreamModel": "tripo-retopology",
+          "baseUrl": "https://middle.example",
+          "apiKey": "test-key",
+          "authHeader": "Bearer test-key",
+          "upstream": {
+            "kind": "new_api"
+          },
+          "config": {},
+          "files": [],
+          "publicTaskId": "task_public"
+        }
+      ],
+      "expectedError": "face_limit"
+    },
+    {
+      "name": "v4.0 quad settlement through the middle gateway",
+      "hook": "extractUsageOnComplete",
+      "args": [
+        {
+          "model": "tripo-retopology",
+          "upstream": {
+            "kind": "new_api"
+          }
+        },
+        {
+          "status": "SUCCESS"
+        },
+        {
+          "code": 0,
+          "data": {
+            "status": "success",
+            "cost_amount": "0.37",
+            "currency": "USD",
+            "credits_consumed": 37
+          }
+        }
+      ],
+      "expected": {
+        "credits": 37,
+        "usd": 0.37
+      }
     }
   ]
 }

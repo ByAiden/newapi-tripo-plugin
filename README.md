@@ -21,7 +21,7 @@ Clients call Tripo's own v3 paths and request bodies. Each path is also served u
 
 | Endpoint | What it does | Gateway model |
 | --- | --- | --- |
-| `POST /v3/generation/text-to-model` | Text to 3D | `v3.5-20261108` (H3.5 Preview), `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` (H Series), `P1-20260311`, `P2-20260801` (P Series), named in the body's `model` |
+| `POST /v3/generation/text-to-model` | Text to 3D | `v3.5-20261108` (H3.5), `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` (H Series), `P1-20260311`, `P2-20260801` (P Series), named in the body's `model` |
 | `POST /v3/generation/image-to-model` | Image to 3D | same as above |
 | `POST /v3/generation/multiview-to-model` | 2 to 4 views (front required) to 3D | same as above |
 | `POST /v3/generation/image-to-splat` | Image to Gaussian splat (`.splat`) | `tripo-splat` |
@@ -29,12 +29,19 @@ Clients call Tripo's own v3 paths and request bodies. Each path is also served u
 | `POST /v3/models/convert` | Convert to GLTF, FBX, USDZ, OBJ, STL or 3MF | `tripo-convert` |
 | `POST /v3/animations/rig` | Auto rigging | `tripo-rig` |
 | `POST /v3/animations/retarget` | Apply 1 to 5 preset animations to a rigged model | `tripo-retarget` |
-| `POST /v3/mesh/decimate` | Retopology (`v1.0`, `v2.0`, `v3.0`) | `tripo-retopology` |
+| `POST /v3/mesh/decimate` | Retopology (`v1.0`, `v2.0`, `v3.0`, `v4.0`) | `tripo-retopology` |
 | `GET /v3/tasks/{task_id}` | Task status and outputs | |
 
-### H3.5 Preview and retired v2.5
+### Texture and retopology versions
 
-- `v3.5-20261108` (H3.5 Preview) runs on all three generation endpoints. It takes `upscale` (true upscales a low-resolution input first; other models reject it), triangle `face_limit` up to 2,000,000 (5,000,000 with `geometry_quality: "detailed"`), and the other H Series options. It has no quad or smart low-poly output: `quad: true` or `smart_low_poly: true` is rejected before anything is sent to Tripo. Tripo marks the model, its parameters and its prices as preview, subject to change.
+- Set `"texture_version": "S-v1.0-20261209"` on H and P text, image or multiview generation requests, keeping the geometry ID in `model`. On the [standalone texture route](https://developers.tripo3d.ai/en/docs/models-texture), use `"model": "S-v1.0-20261209"`. Omit `texture_quality` or set it to `standard`. The standard texture charge is 0.10 USD. With `pbr: true`, GLB includes base color, metallic-roughness and normal maps.
+- Texture defaults to `v3.5-20260815`. Reference image de-lighting defaults to off when the version is omitted or `v3.0-20250812`. Explicit v3.5 and S enable it by default. Set `delight: false` to disable it.
+- [Retopology](https://developers.tripo3d.ai/en/docs/mesh-decimate) defaults to `v2.0`. With `"model": "v4.0"`, omit `face_limit` for adaptive reduction or target 500–20,000 triangles (GLB) or 500–25,000 quads (`quad: true`, FBX). The v3.0 quad limit remains 10,000. Both versions accept `bake`, `part_names` and `smart_uv` at no extra charge.
+- Upgrade both gateways to 1.3.0 or later for these options. See the [Tripo changelog](https://developers.tripo3d.ai/en/docs/changelog) and [pricing](https://developers.tripo3d.ai/en/pricing).
+
+### H3.5 general availability and retired v2.5
+
+- `v3.5-20261108` (H3.5) runs on all three generation endpoints. It takes `upscale` (true upscales a low-resolution input first; other models reject it), triangle `face_limit` up to 2,000,000 (5,000,000 with `geometry_quality: "detailed"`), and the other H Series options. It has no quad or smart low-poly output: `quad: true` or `smart_low_poly: true` is rejected before anything is sent to Tripo.
 - `v2.5-20250123` is retired according to Tripo's model and changelog pages: since 2026-12-01 it returns HTTP 400 (code 2015) as a geometry model, as `texture_version` and as a texture `model`. Its text-to-3D page no longer lists it. The plugin keeps it so existing channels keep their model lists; such requests fail at submission and are not charged. Remove it from your channels; a later version will drop it.
 - `texture_quality: "fast"` no longer needs `texture_version: "v3.5-20260815"`: Tripo runs it on texture v3.5 when `texture_version` (or the texture `model`) is omitted or `v3.0-20250812`.
 
@@ -64,7 +71,7 @@ The price table has two fields that carry the same charge: "Tripo USD cost unit 
 
 | Gateway model | Recommended expression (list price) | Example |
 | --- | --- | --- |
-| `v3.5-20261108` (H3.5 Preview) | `tier("base", u("usd") * 1)` | image to 3D with standard texture: 0.40 USD = 200000 quota |
+| `v3.5-20261108` (H3.5) | `tier("base", u("usd") * 1)` | image to 3D with standard texture: 0.40 USD = 200000 quota |
 | `v3.1-20260211`, `v3.0-20250812`, `v2.5-20250123` | `tier("base", u("usd") * 1)` | text to 3D with standard texture: 0.20 USD = 100000 quota |
 | `P1-20260311` | `tier("base", u("usd") * 1)` | text to 3D with standard texture: 0.40 USD |
 | `P2-20260801` | `tier("base", u("usd") * 1)` | image to 3D with standard texture: 1.10 USD |
@@ -73,13 +80,13 @@ The price table has two fields that carry the same charge: "Tripo USD cost unit 
 | `tripo-convert` | `tier("base", u("usd") * 1)` | basic 0.05, advanced 0.10 USD |
 | `tripo-rig` | `tier("base", u("usd") * 1)` | 0.25 USD |
 | `tripo-retarget` | `tier("base", u("usd") * 1)` | 0.10 USD per animation |
-| `tripo-retopology` | `tier("base", u("usd") * 1)` | v1.0 0.10, v2.0 0.30, v3.0 0.35 (quad 0.40) USD |
+| `tripo-retopology` | `tier("base", u("usd") * 1)` | v1.0 0.10, v2.0 0.30, v3.0 and v4.0 0.35 (quad 0.40) USD |
 
 Multiply by your margin, for example `tier("base", u("usd") * 1.2)` for 20 percent. Quota is USD x 500000. Expressions saved for earlier versions, `tier("base", u("credits") * 0.01)`, keep working and charge the same at list price.
 
 - At submission the gateway reserves the price from Tripo's published price table (developers.tripo3d.ai/en/pricing).
   - H3.1, H3.0 and v2.5: base price 0.10 USD for text and 0.20 USD for image or multiview input, plus texture (+0.10), HD texture (+0.10), 8K texture (+0.20), HD geometry (+0.20), quad (+0.05), smart low-poly (+0.10) and parts (+0.20).
-  - H3.5 Preview: base price 0.30 USD for every input type, plus texture (+0.10), HD texture (+0.10), 8K texture (+0.20), HD geometry (+0.15) and parts (+0.30). `upscale` has no surcharge during the preview. These are Tripo's preview prices, which may change before general availability; the gateway settles on what Tripo reports, so a change only moves the reservation.
+  - H3.5: base price 0.30 USD for every input type, plus texture (+0.10), HD texture (+0.10), 8K texture (+0.20), HD geometry (+0.15) and parts (+0.30). `upscale` carries no surcharge.
   - P1 and P2: base price by input type plus texture add-ons, as in Tripo's table.
   - The plugin always sends `texture` and `pbr` so the reservation matches what Tripo renders.
 - When the task succeeds, it settles on what Tripo reports: `usd` on `cost_amount` (USD, two decimals) and `credits` on `credits_consumed`. When only one of them is present, the other follows at 1 credit = 0.01 USD. A missing or zero value keeps the reservation. On discounted accounts `credits_consumed` can be fractional while `cost_amount` is rounded to the cent, so the two fields can differ by up to half a cent per task.
@@ -102,6 +109,6 @@ The outer gateway sends Tripo's own requests to the first gateway's `/byaiden_tr
 
 ## Limits
 
-- Not offered: Tripo's image generation, multiview image generation, mesh segmentation and completion, smart UV, rig check and model import, file uploads, and the account endpoints.
+- Not offered: Tripo's image generation, multiview image generation, mesh segmentation and completion, standalone smart UV, rig check and model import, file uploads, and the account endpoints.
 - Tripo task creation is not idempotent: a retried submission creates and charges a new task.
 - Prompts are at most 1024 characters, negative prompts 255; face limits follow Tripo's per-model ranges.
